@@ -376,3 +376,11 @@ dz ∈ {−0.3, 0, +0.3} Å plus a breathing curve dz ∈ {−0.5, −0.15, +0.1
 vasprun.xml), `scan.json` with job ids; templates `common/staticpoint_templates_registry_scan/` (host-local, `--init-templates`).
 Scope = all 42 TMD bilayers (user 2026-10-26: eventually train on all 48); pilot = the 4 strain-pilot train bilayers first.
 Labels go into the PFT `extra_train_path` slot (energy/force/stress loss) alongside the 48 Hessian rows — joint, not sequential.
+
+- **2026-10-28 pilot done (212/212).** `scripts/registry_gap_scan_analyze.py --pilot --model-csv … --gamma-csv … --out <dir>` =
+  sanity checks (SCF, C3 symmetry of the GSFE, two-shell Fourier fit → rigid-shift K_shear, breathing minimum with D3) and the
+  join with the nequix model landscape (`nequix/phonon_comparisons/registry_landscape/README.md`, DFT pilot section).
+  `scripts/registry_gap_scan_labels.py --pilot --version <v>` → tracked `nequix_datasets/<v>/<bilayer>.extxyz` labels (then
+  `nequix/explicit_dispersion/build_registry_scan_dataset.py`). `scripts/registry_gap_scan_gamma_probe.py` (1×1-cell grid-tight
+  Γ phonon, IVDW=12, amplitudes 0.01/0.03 Å, run dirs `<bilayer>/gamma_probe/`) checks the reference Γ shear of a bilayer: the
+  pilot landscape reproduces the homobilayer references to 1–2 % but exceeds the heterobilayer ones by 0.13–0.37 THz.
