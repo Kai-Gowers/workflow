@@ -9,6 +9,11 @@ Gamma frequencies are exact from a 1x1 cell, so this probe recomputes them with 
 (LREAL=F, ADDGRID, EDIFF 1E-8; ISYM=0) and IVDW=12 at two displacement amplitudes, from the same
 FINAL_RESULTS_HEALTHY/<bilayer>/POSCAR. The undisplaced cell is run as well so residual forces can be subtracted.
 
+Result (2026-10-29, jobs 3235340-43): probe shear 0.766/0.601/0.741/0.586 THz (MoS2_3R/WS2_2H/MoS2_MoTe2_2H/MoTe2_WSe2_2H),
+identical at 0.01 and 0.03 A, = the scan's corrected rigid-shift curvature (0.743/0.601/0.751/0.595; the "1-2 %" agreement
+with the homobilayer references quoted above was a factor-2 bug in registry_gap_scan_analyze.gsfe_fit, fixed the same day).
+The references (1.069/0.861/0.693/0.715) are the outliers: their interlayer shear K is ~2x too stiff in 3 of 4.
+
 Run dirs: bilayer_examples_registry_scan/<bilayer>/gamma_probe/a<amp>/disp-XXX (gitignored), one resumable job per bilayer.
   python3 scripts/registry_gap_scan_gamma_probe.py --pilot --submit
   python3 scripts/registry_gap_scan_gamma_probe.py --pilot --collect     # Gamma frequencies vs the reference band.yaml

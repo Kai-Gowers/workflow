@@ -123,8 +123,11 @@ def gsfe_fit(cell, grid0, n_shells=2):
 
     def hessian(p):
         ph_ = G @ p
-        w = -(acos * np.cos(ph_) + bsin * np.sin(ph_))  # factor 2 for the +-G pair
-        return 2 * np.einsum("m,mi,mj->ij", w, G, G) * 1e-3
+        # The basis already holds one real cos/sin pair per +-G star member, so no factor 2 here.
+        # (Until 2026-10-29 this returned 2x the curvature of energy(); every K_shear fit in the 2026-10-28 outputs
+        # and README was inflated by exactly 2. Verified against a finite difference of energy().)
+        w = -(acos * np.cos(ph_) + bsin * np.sin(ph_))
+        return np.einsum("m,mi,mj->ij", w, G, G) * 1e-3
 
     e_res = Xe @ coef - E
     f_res = np.stack([Xf_x @ coef - F[:, 0], Xf_y @ coef - F[:, 1]], axis=1)

@@ -382,5 +382,12 @@ Labels go into the PFT `extra_train_path` slot (energy/force/stress loss) alongs
   join with the nequix model landscape (`nequix/phonon_comparisons/registry_landscape/README.md`, DFT pilot section).
   `scripts/registry_gap_scan_labels.py --pilot --version <v>` → tracked `nequix_datasets/<v>/<bilayer>.extxyz` labels (then
   `nequix/explicit_dispersion/build_registry_scan_dataset.py`). `scripts/registry_gap_scan_gamma_probe.py` (1×1-cell grid-tight
-  Γ phonon, IVDW=12, amplitudes 0.01/0.03 Å, run dirs `<bilayer>/gamma_probe/`) checks the reference Γ shear of a bilayer: the
-  pilot landscape reproduces the homobilayer references to 1–2 % but exceeds the heterobilayer ones by 0.13–0.37 THz.
+  Γ phonon, IVDW=12, amplitudes 0.01/0.03 Å, run dirs `<bilayer>/gamma_probe/`) recomputes the Γ interlayer modes of a bilayer
+  exactly (Γ needs no supercell). **2026-10-29 result:** the probe (0.766/0.601/0.741/0.586 THz shear on the 4 pilots, amplitude-
+  independent) and the scan's rigid-shift curvature (0.743/0.601/0.751/0.595, after fixing a factor-2 bug in the analyzer's
+  Fourier Hessian) agree to ≤ 0.02 THz, while the production-INCAR 4×4×1/5×5×1 references in `FINAL_RESULTS_HEALTHY` give
+  1.069/0.861/0.693/0.715 — the reference interlayer shear stiffness is inflated ~2× (K 0.37–0.38 vs 0.18–0.25 eV/Å²) in 3 of 4,
+  breathing by 5–10 %. Intralayer relaxation is negligible in every FC set (rigid K = eigenmode K to 2 %). The 48 reference
+  Hessians (training labels) therefore carry a 0.1–0.3 THz interlayer-mode error; controls in `gamma_probe/a0.010_{prod,k35}/`
+  (production INCAR in the 1×1 cell; grid-tight with 35×35×1 k) attribute it. The 2026-10-28 statements "K_shear 2.3–3.5× too
+  soft" and "scan reproduces the homobilayer references" were both the factor-2 bug.
