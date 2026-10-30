@@ -132,7 +132,7 @@ def reference_gamma(name):
     return np.array([x["frequency"] for x in b["phonon"][0]["band"]])
 
 
-def collect(names):
+def collect(names, variants=None):
     from ase.io import read
     for name in names:
         root = OUT_ROOT / name / "gamma_probe"
@@ -141,18 +141,21 @@ def collect(names):
         meta = json.loads((root / "probe.json").read_text())
         ref = reference_gamma(name)
         print(f"\n=== {name}  reference (FINAL_RESULTS_HEALTHY band.yaml) Gamma: " + " ".join(f"{x:.3f}" for x in ref[:6]))
-        for a in meta["amplitudes_A"]:
-            d = root / amp_tag(a)
+        # default: the amplitude dirs; --variants: control dirs such as a0.010_prod_lrealF (amplitude parsed from the name)
+        subdirs = variants or [amp_tag(a) for a in meta["amplitudes_A"]]
+        for sub in subdirs:
+            a = float(sub.split("_")[0][1:])
+            d = root / sub
             ph = phonopy_obj(name)
             ph.generate_displacements(distance=a)
             n = len(ph.supercells_with_displacements)
             wds = [d / f"disp-{i:03d}" for i in range(n + 1)]
             done = [finished(w) for w in wds]
             if not all(done):
-                print(f"  {amp_tag(a)}: {sum(done)}/{len(wds)} finished"); continue
+                print(f"  {sub}: {sum(done)}/{len(wds)} finished"); continue
             f_all = [read(w / "vasprun.xml", index=-1).get_forces() for w in wds]
             f_eq, f_disp = f_all[0], f_all[1:]
-            line = f"  {amp_tag(a)} ({n} disp): |F_eq|max {np.abs(f_eq).max():.4f} eV/A"
+            line = f"  {sub} ({n} disp): |F_eq|max {np.abs(f_eq).max():.4f} eV/A"
             for label, forces in (("raw", f_disp), ("fz", [f - f_eq for f in f_disp])):
                 for sym in (False, True):
                     fr = gamma_frequencies(ph, forces, sym)
@@ -170,10 +173,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--submit", action="store_true")
     ap.add_argument("--collect", action="store_true")
+    ap.add_argument("--variants", nargs="+", help="collect these gamma_probe/<subdir>s instead of the amplitude dirs")
     args = ap.parse_args()
     names = PILOT if args.pilot else tmd_bilayers() if args.all else args.materials
     if args.collect:
-        collect(names); return
+        collect(names, args.variants); return
     for name in names:
         root = build(name, args.amplitudes, args.dry_run)
         if root is not None and args.submit:
