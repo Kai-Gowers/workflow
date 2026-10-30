@@ -14,6 +14,14 @@ identical at 0.01 and 0.03 A, = the scan's corrected rigid-shift curvature (0.74
 with the homobilayer references quoted above was a factor-2 bug in registry_gap_scan_analyze.gsfe_fit, fixed the same day).
 The references (1.069/0.861/0.693/0.715) are the outliers: their interlayer shear K is ~2x too stiff in 3 of 4.
 
+Controls (2026-10-29, jobs 3244189-90; gamma_probe/a0.010_prod = production static INCAR verbatim + 21x21x1,
+gamma_probe/a0.010_k35 = grid-tight + 35x35x1): k35 reproduces the probe to 0.001 THz (k-mesh cleared); the production
+INCAR on the same 1x1 cell gives Gamma shear 1.335 / 1.223 THz (MoS2_3R / WS2_2H; probe 0.766 / 0.601), breathing
+1.241 / 1.002 (probe 1.206 / 1.046), with the unsymmetrised acoustic modes at -0.11 / -0.13 THz (sum-rule violation; the
+grid-tight ones are < 0.002). The interlayer response forces at 0.01 A are a few 1e-4 eV/A, the egg-box self-force scale, so
+the production INCAR (LREAL=Auto, EDIFF 1E-6, no ADDGRID) is the cause of the inflated reference modes; one-factor split
+in gamma_probe/a0.010_prod_{lrealF,addgrid,ediff8,isym0} (job 3247233).
+
 Run dirs: bilayer_examples_registry_scan/<bilayer>/gamma_probe/a<amp>/disp-XXX (gitignored), one resumable job per bilayer.
   python3 scripts/registry_gap_scan_gamma_probe.py --pilot --submit
   python3 scripts/registry_gap_scan_gamma_probe.py --pilot --collect     # Gamma frequencies vs the reference band.yaml
