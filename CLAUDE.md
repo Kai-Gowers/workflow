@@ -391,3 +391,12 @@ Labels go into the PFT `extra_train_path` slot (energy/force/stress loss) alongs
   Hessians (training labels) therefore carry a 0.1–0.3 THz interlayer-mode error; controls in `gamma_probe/a0.010_{prod,k35}/`
   (production INCAR in the 1×1 cell; grid-tight with 35×35×1 k) attribute it. The 2026-10-28 statements "K_shear 2.3–3.5× too
   soft" and "scan reproduces the homobilayer references" were both the factor-2 bug.
+
+**LREAL=.FALSE. redo of the 42 TMD bilayer references (`TWIST_VARIANT=lrealf`, started 2026-11-02)** — the one-factor
+Γ-probe split (job 3247233) showed `LREAL = Auto` in the production static INCAR alone inflates the interlayer force
+constants (MoS2_3R 1×1 Γ shear 1.335 THz vs 0.752 with LREAL=.FALSE. vs 0.766 grid-tight). `scripts/lrealf_redo/lrealf_redo.py
+{setup,submit,status,postprocess,verify}` replays every production bilayer staticpoint dir with that single line changed
+(same displacements/KPOINTS/POTCAR, asserted) into `phonopy_bilayer_examples_lrealf/` → `FINAL_RESULTS_LREALF/` (tracked).
+468 statics submitted 2026-11-02 (jobs 3286954–3287421). Acceptance criteria and the promotion plan (cellrelax pattern:
+archive, swap into `FINAL_RESULTS_HEALTHY`/`FINAL_RESULTS`, rebuild bare-subtract, retrain) are in `scripts/lrealf_redo/README.md`.
+Additive only: new files + host-local `common/staticpoint_templates_lrealf/`; no existing script edited.
