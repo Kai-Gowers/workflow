@@ -101,10 +101,20 @@ def main() -> None:
         if args.estimate_only or args.from_input:
             continue
 
-        order = id_order(ph3.dataset)
+        # phono3py numbers first-atom displacements 1..N1, then the pairs; supercells_with_displacements[k] has id k+1
+        order = sorted(id_order(ph3.dataset))
         scs = ph3.supercells_with_displacements
         ids = [o[0] for o in order]
-        assert ids == list(range(1, len(scs) + 1)), "unexpected phono3py displacement-id order"
+        assert ids == list(range(1, len(scs) + 1)), "unexpected phono3py displacement ids"
+        perfect = ph3.supercell
+        for i, first, second, inc in order[:: max(1, len(order) // 200)]:  # spot-check that id i displaces its atoms
+            sc = scs[i - 1]
+            if sc is None:
+                continue
+            d = sc.scaled_positions - perfect.scaled_positions
+            d -= np.round(d)
+            moved = set(np.where(np.linalg.norm(d @ perfect.cell, axis=1) > 1e-6)[0].tolist())
+            assert moved <= {first, second if second is not None else first}, f"disp_id {i} moves {moved}"
         frames = []
         for (i, first, second, inc), sc in zip(order, scs):
             assert (sc is None) == (not inc), f"disp_id {i}: included={inc} but supercell is {sc}"
