@@ -259,7 +259,8 @@ def main() -> None:
                     a = arrs[name]
                     entry[f"{name}_sheet_nWK"] = (0.5 * (a[:, 0] + a[:, 1]) * h * 0.1).tolist()
             fq, cum, ktot = cumulative(k["tc"], iT)
-            entry["mode_kappa_sum_over_kappa"] = float(ktot / inpl[iT]) if inpl[iT] else None
+            n_q = int(np.prod(params["mesh"]))  # phono3py: kappa = sum(mode_kappa) / N_q
+            entry["mode_kappa_sum_over_kappa"] = float(ktot / n_q / inpl[iT]) if inpl[iT] else None
             with open(out / f"kappa_cumulative_{int(T[iT])}K_{variant}.csv", "w", newline="") as fh:
                 w = csv.writer(fh)
                 w.writerow(["freq_THz", "cumulative_fraction"])
