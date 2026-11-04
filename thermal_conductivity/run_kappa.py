@@ -124,12 +124,21 @@ def fc2_variants(ph3, fc_raw: np.ndarray, params: dict, relax: dict) -> tuple[di
     sigma = abs(relax.get("stress_inplane_GPa", 0.0))
     huang = sigma <= params["stress_threshold_gpa"]
     t0 = time.time()
-    fc_in, fc_proj, info = project(ph, fc_raw, use_huang=huang)
+    # 'raw' = phonopy's translational + permutation symmetrization of the input FC2, as for every DFT FC2 and in
+    # eval_twisted_phonons. Needed first: project() pins the rigid-layer Gamma block sums, so an ASR violation in its
+    # input (float32 model Hessian: Gamma acoustics at +-0.002 THz) would survive the projection.
+    asr_in = float(np.abs(fc_raw.sum(axis=1)).max())
+    ph.force_constants = fc_raw.copy()
+    ph.symmetrize_force_constants()
+    fc_sym = np.array(ph.force_constants)
+    fc_in, fc_proj, info = project(ph, fc_sym, use_huang=huang)
     mesh = params["mesh"][0]
     ev = {"raw": evaluate(ph, fc_in, info, mesh), "projected": evaluate(ph, fc_proj, info, mesh)}
     check = {
         "huang_applied": huang, "stress_inplane_GPa": relax.get("stress_inplane_GPa"),
         "stress_threshold_GPa": params["stress_threshold_gpa"], "seconds": time.time() - t0,
+        "asr_residual_input_eVA2": asr_in, "asr_residual_raw_eVA2": float(np.abs(fc_in.sum(axis=1)).max()),
+        "raw_definition": "input FC2 after phonopy symmetrize_force_constants (translational + permutation)",
         **{k: v for k, v in info.items() if k not in ("layer_p", "layer_s", "p2s")}, **ev,
     }
     for name, r in ev.items():
