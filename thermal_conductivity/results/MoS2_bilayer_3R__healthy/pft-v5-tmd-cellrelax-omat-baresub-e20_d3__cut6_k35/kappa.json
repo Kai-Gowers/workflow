@@ -1,0 +1,243 @@
+{
+ "label": "MLIP FC3 / model FC2 / RTA / 3-phonon + isotope",
+ "run_id": "MoS2_bilayer_3R__healthy",
+ "tag": "pft-v5-tmd-cellrelax-omat-baresub-e20_d3__cut6_k35",
+ "meta": {
+  "name": "MoS2_bilayer_3R",
+  "source": "healthy",
+  "source_poscar": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+  "repeat": 1,
+  "n_atoms_source": 6,
+  "n_atoms": 6,
+  "a_cell_A": 3.153986,
+  "material": "MoS2",
+  "theta_deg": 0.0,
+  "twist_json": null,
+  "thickness_ref": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+  "thickness_A": 12.051108292213488,
+  "source_git": {
+   "repo": "/home/gowers/twist/workflow",
+   "head": "fe06fc37e1ec9d95bed27a2b389c7529ebd8d266",
+   "dirty": true,
+   "path": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+   "path_last_commit": "118ddff0da97037329fda8be8ac6cca3a326d38c"
+  }
+ },
+ "params": {
+  "run_id": "MoS2_bilayer_3R__healthy",
+  "tag": "pft-v5-tmd-cellrelax-omat-baresub-e20_d3__cut6_k35",
+  "model": "/home/gowers/twist/nequix/checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx",
+  "model_is_path": true,
+  "d3": true,
+  "relax": true,
+  "fmax": 0.0001,
+  "max_steps": 3000,
+  "fc2": "model",
+  "k2": 8,
+  "k3": 5,
+  "amplitude": 0.03,
+  "cutoff_pair_distance": 6.0,
+  "mesh": [
+   32,
+   32,
+   1
+  ],
+  "dq_invA": 0.07188520194105978,
+  "temperatures": [
+   100,
+   200,
+   300,
+   400,
+   500
+  ],
+  "isotope": true,
+  "boundary_mfp_um": null,
+  "lbte": false,
+  "wigner": false,
+  "fc2_variants": [
+   "projected"
+  ],
+  "stress_threshold_gpa": 0.3,
+  "allow_imaginary": false,
+  "dft_fc2_dir": null
+ },
+ "relax": {
+  "rattle_A": 0.0,
+  "fmax0": 0.007705094779372867,
+  "gap0_A": 2.898668530333209,
+  "steps": 13,
+  "converged": true,
+  "fmax_final": 2.9088721504165864e-05,
+  "stress_inplane_GPa": 0.5016115202618598,
+  "max_disp_A": 0.002740100332444542,
+  "layer_slide_A": 8.49115720311677e-08,
+  "gap_A": 2.893409940241149,
+  "energy_per_atom_eV": -7.644365926807363,
+  "max_force_eVA": 2.9088721504165864e-05,
+  "stress_GPa_ase_sign": [
+   [
+    0.5016109974544277,
+    -1.7967054854305238e-07,
+    -3.317421238313146e-07
+   ],
+   [
+    -1.7967054854305238e-07,
+    0.5016120430692921,
+    -6.070718281268163e-06
+   ],
+   [
+    -3.317421238313146e-07,
+    -6.070718281268163e-06,
+    0.03885891930722324
+   ]
+  ],
+  "seconds": 6.383867025375366,
+  "provenance": {
+   "model": "/home/gowers/twist/nequix/checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx",
+   "d3": true,
+   "jax_enable_x64": false,
+   "jax": "0.5.3",
+   "nequix_git": {
+    "repo": "/home/gowers/twist/nequix",
+    "head": "15cbe7ced0b6eab07110bbb50dda9b326d98e3d3",
+    "dirty": false
+   },
+   "model_sha256": "1dd516a68e5a18d982c62685050a18b5d3adb4547c80e3a3d2526c518586419b"
+  }
+ },
+ "h_A": 20.487307594763546,
+ "area_A2": 8.614898285367511,
+ "thickness_A": 12.051108292213488,
+ "temperatures_K": [
+  100.0,
+  200.0,
+  300.0,
+  400.0,
+  500.0
+ ],
+ "fc3_residuals": {
+  "unsymmetrized": {
+   "translational_max": 1.0688152538681248,
+   "permutation_jk_max": 0.0,
+   "rms": 0.19231570569111436
+  },
+  "symmetrized": {
+   "translational_max": 4.045375145977914e-14,
+   "permutation_jk_max": 0.0,
+   "rms": 0.19231499972876992
+  }
+ },
+ "force_handoff": {
+  "n_total": 7578,
+  "n_evaluated": 2130,
+  "max_position_mismatch_A": 4.998606293252291e-09
+ },
+ "estimate": {
+  "spacegroup": "P3m1",
+  "n_symops": 150,
+  "n_primitive": 6,
+  "n_bands": 18,
+  "n_fc3_supercell": 150,
+  "n_fc2_supercell": 384,
+  "n_displacements_total": 7578,
+  "n_supercells_to_compute": 2130,
+  "fc3_compact_GB": 0.027157366275787354,
+  "fc2_full_GB": 0.0098876953125,
+  "mesh": [
+   32,
+   32,
+   1
+  ],
+  "n_q": 1024,
+  "n_ir_q": 102,
+  "rta_work_units": 609140736.0,
+  "lbte_collision_GB_per_T": 0.2260361909866333,
+  "lbte_collision_GB_all_T": 1.1301809549331665
+ },
+ "results": {
+  "projected": {
+   "fc2_variant": "projected",
+   "min_freq_THz": -1.6757223495597026e-06,
+   "status": "ran",
+   "seconds": 63.56591463088989,
+   "kappa_cell_WmK": {
+    "kappa": [
+     [
+      197.0876792360511,
+      197.08767923603688,
+      8.591909724761053e-26,
+      -9.619989270157239e-15,
+      1.4211076182764085e-29,
+      -3.919585989057427e-13
+     ],
+     [
+      87.52406444923237,
+      87.52406444922616,
+      3.362958519682129e-26,
+      -4.2721116010186076e-15,
+      6.559861363593148e-30,
+      -1.7406131825475188e-13
+     ],
+     [
+      57.14545427040205,
+      57.14545427039797,
+      2.0738545359023668e-26,
+      -2.789310113399379e-15,
+      4.357489094495718e-30,
+      -1.136531753060548e-13
+     ],
+     [
+      42.913471295933206,
+      42.91347129593013,
+      1.507608942859188e-26,
+      -2.0946369403317068e-15,
+      3.301122996575917e-30,
+      -8.535079520261712e-14
+     ],
+     [
+      34.52333926441645,
+      34.52333926441393,
+      1.1879605603568485e-26,
+      -1.6851086510380657e-15,
+      2.6696991253296243e-30,
+      -6.866496348296524e-14
+     ]
+    ]
+   },
+   "kappa_cell_inplane_WmK": [
+    197.08767923604398,
+    87.52406444922926,
+    57.14545427040001,
+    42.91347129593167,
+    34.523339264415185
+   ],
+   "kappa_sheet_nWK": [
+    403.77959076469256,
+    179.3132430315269,
+    117.07564992801791,
+    87.91814863988084,
+    70.72902707084518
+   ],
+   "kappa_2D_WmK": [
+    335.0559807230214,
+    148.79398531949587,
+    97.14928045552732,
+    72.95440926100288,
+    58.69088996283015
+   ],
+   "anisotropy_xx_minus_yy_rel": 7.137077402455001e-14,
+   "mode_kappa_sum_over_kappa": 1.0000000000000004
+  }
+ },
+ "versions": {
+  "phono3py": "4.1.0",
+  "phonopy": "4.1.0",
+  "numpy": "2.4.2"
+ },
+ "workflow_git": {
+  "repo": "/home/gowers/twist/workflow",
+  "head": "ded8ca4b478ac8263fe748cb6c6f17a71f543819",
+  "dirty": false
+ },
+ "limitations": "3-phonon scattering only, 0 K force constants (no 4-phonon, no temperature renormalisation, no thermal expansion); fixed in-plane cell; MLIP FC3 not validated against DFT. Status levels: ran < converged < validated (see README)."
+}
