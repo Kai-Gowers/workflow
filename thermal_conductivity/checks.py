@@ -16,6 +16,8 @@ Checks (all with the same model):
   mscan_m<n> / mscan_rep2_m<n>   (added 2026-11-03 after the first report: mesh 20/32/48 not converged, rep2 -3.3 %)
                q-mesh scan n = 32..96 at 300 K with LBTE (+ its RTA), primitive vs 2x2 repeat at the SAME q-point set
                (rep2 mesh n/2). Both converging to one value = mesh converged and cross-cell comparison safe.
+  rscan_m<n> / rscan_rep2_m<n>   (added 2026-11-04: LBTE m96 timed out at 12 h, m80 still +1.2 %/step, rep2 gap -3.2 %;
+               LBTE/RTA = 1.263 +- 0.002 for m32..m80) same scan with RTA only, n = 96 / 128 / 160
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from tc_common import DEFAULT_MODEL, RESULTS, RUNS, TC_ROOT, read_json, write_js
 
 BUILD = [sys.executable, str(TC_ROOT / "build_cells.py")]
 MSCAN = (32, 48, 64, 80, 96)  # primitive-cell q-mesh n (rep2 uses n/2: identical q-point set)
+RSCAN = (96, 128, 160)  # RTA-only continuation of MSCAN
 
 
 def configs(a: float) -> dict[str, list[str]]:
@@ -58,6 +61,10 @@ def configs(a: float) -> dict[str, list[str]]:
                            "--transport", "lbte"] for n in MSCAN},
         **{f"mscan_rep2_m{n}": ["--repeat", "2", "--k2", str(k2_base // 2), "--k3", "2", "--mesh", str(n // 2),
                                 "--temperatures", "300", "--transport", "lbte"] for n in MSCAN},
+        **{f"rscan_m{n}": ["--k2", str(k2_base), "--k3", "4", "--mesh", str(n), "--temperatures", "300",
+                           "--transport", "rta"] for n in RSCAN},
+        **{f"rscan_rep2_m{n}": ["--repeat", "2", "--k2", str(k2_base // 2), "--k3", "2", "--mesh", str(n // 2),
+                                "--temperatures", "300", "--transport", "rta"] for n in RSCAN},
     }
 
 
