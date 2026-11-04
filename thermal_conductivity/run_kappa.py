@@ -13,7 +13,9 @@ Steps
      Raw and projected are both kept and compared (Gamma modes, near-Gamma ZA on G-M / G-K, mesh minimum, band RMSE).
   4. Imaginary-mode gate per FC2 variant: any frequency < -1e-3 THz (near-Gamma scans + the kappa mesh) -> status
      'invalid'; kappa is then skipped unless params.allow_imaginary (still flagged invalid).
-  5. phono3py RTA (default), LBTE (params.lbte) or Wigner/SMM19 (params.wigner), isotope scattering, params.temperatures.
+  5. phono3py transport: params.transport auto (default) = direct LBTE if fc3/estimate.json's collision matrix (all T)
+     fits params.lbte_max_gb, else RTA; LBTE runs also store the RTA kappa. Optional Wigner/SMM19 (params.wigner),
+     isotope scattering, params.temperatures.
 
 Outputs (tracked) results/<run_id>/<tag>/: kappa.json, kappa_T.csv, kappa_cumulative_<T>K.csv, fc2_check.json, kappa_T.png.
 Large files (fc3.hdf5, kappa-*.hdf5) stay in runs/.
@@ -168,7 +170,19 @@ def cumulative(tc, iT: int) -> tuple[np.ndarray, np.ndarray, float]:
     return f.ravel()[o], np.cumsum(k.ravel()[o]), float(k.sum())
 
 
-def run_one(ph3, fc, variant: str, params: dict, kdir: Path) -> dict:
+def resolve_transport(params: dict, td: Path) -> tuple[bool, str]:
+    """-> (is_LBTE, reason). Old params.json files carry a boolean 'lbte' instead of 'transport'."""
+    mode = params.get("transport") or ("lbte" if params.get("lbte") else "rta")
+    if mode != "auto":
+        return mode == "lbte", f"requested {mode}"
+    est = read_json(td / "fc3" / "estimate.json")
+    gb, budget = est["lbte_collision_GB_all_T"], params.get("lbte_max_gb", 24.0)
+    if gb <= budget:
+        return True, f"auto: collision matrix {gb:.2f} GB <= {budget} GB"
+    return False, f"auto: collision matrix {gb:.2f} GB > {budget} GB -> RTA fallback"
+
+
+def run_one(ph3, fc, variant: str, params: dict, kdir: Path, is_lbte: bool) -> dict:
     ph3.fc2 = fc
     ph3.mesh_numbers = params["mesh"]
     t0 = time.time()
@@ -178,7 +192,7 @@ def run_one(ph3, fc, variant: str, params: dict, kdir: Path) -> dict:
     os.chdir(kdir)
     try:
         ph3.run_thermal_conductivity(
-            is_LBTE=params["lbte"], temperatures=params["temperatures"], is_isotope=params["isotope"],
+            is_LBTE=is_lbte, temperatures=params["temperatures"], is_isotope=params["isotope"],
             boundary_mfp=params["boundary_mfp_um"], transport_type="SMM19" if params["wigner"] else None,
             write_kappa=True, output_filename=variant, log_level=0,
         )
@@ -229,6 +243,8 @@ def main() -> None:
         T = np.asarray(params["temperatures"], float)
         iT = int(np.argmin(np.abs(T - 300.0)))
 
+        is_lbte, transport_reason = resolve_transport(params, td)
+        print(f"   transport: {'LBTE' if is_lbte else 'RTA'} ({transport_reason})")
         results, rows = {}, []
         for variant in params["fc2_variants"]:
             r = check[variant]
@@ -242,7 +258,7 @@ def main() -> None:
                     results[variant] = entry
                     print(f"   {variant}: INVALID ({entry['invalid_reason']}), kappa skipped")
                     continue
-            k = run_one(ph3, fcs[variant], variant, params, td / "kappa")
+            k = run_one(ph3, fcs[variant], variant, params, td / "kappa", is_lbte)
             arrs = k["arrays"]
             kap = arrs["kappa"]
             inpl = 0.5 * (kap[:, 0] + kap[:, 1])
@@ -284,8 +300,9 @@ def main() -> None:
                 w.writerow([r[0], f"{r[1]:.1f}"] + [f"{x:.6g}" for x in r[2:7]])
 
         summary = {
-            "label": f"MLIP FC3 / {params['fc2']} FC2 / {'LBTE' if params['lbte'] else 'RTA'}"
+            "label": f"MLIP FC3 / {params['fc2']} FC2 / {'LBTE' if is_lbte else 'RTA'}"
                      + (" + Wigner coherences" if params["wigner"] else "") + " / 3-phonon + isotope",
+            "transport": "LBTE" if is_lbte else "RTA", "transport_reason": transport_reason,
             "run_id": td.parent.name, "tag": td.name, "meta": meta, "params": params, "relax": relax,
             "h_A": h, "area_A2": area, "thickness_A": t_eff, "temperatures_K": T.tolist(),
             "fc3_residuals": {"unsymmetrized": res_raw, "symmetrized": res_sym}, "force_handoff": handoff,

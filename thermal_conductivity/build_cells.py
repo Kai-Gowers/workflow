@@ -85,7 +85,11 @@ def main() -> None:
     ap.add_argument("--temperatures", type=float, nargs="+", default=[100, 200, 300, 400, 500])
     ap.add_argument("--no-isotope", action="store_true")
     ap.add_argument("--boundary-mfp", type=float, default=None, help="boundary scattering mean free path, micrometre")
-    ap.add_argument("--lbte", action="store_true", help="direct solution of the LBTE instead of RTA")
+    ap.add_argument("--transport", choices=["auto", "lbte", "rta"], default="auto",
+                    help="auto = direct LBTE when the estimated collision matrix (all T) fits in --lbte-max-gb, else RTA. "
+                         "LBTE runs also report the RTA kappa. (3R check: LBTE is +26 %% over RTA, so RTA-only is a fallback)")
+    ap.add_argument("--lbte", action="store_const", const="lbte", dest="transport", help="alias for --transport lbte")
+    ap.add_argument("--lbte-max-gb", type=float, default=24.0, help="memory budget for the LBTE collision matrix")
     ap.add_argument("--wigner", action="store_true", help="Wigner transport (SMM19): populations + coherences")
     ap.add_argument("--fc2-variants", nargs="+", choices=["raw", "projected"], default=["projected"],
                     help="FC2 used for kappa; give both for the raw-vs-projected comparison")
@@ -169,7 +173,8 @@ def main() -> None:
             "fc2": args.fc2, "k2": int(k2), "k3": int(k3), "amplitude": args.amplitude,
             "cutoff_pair_distance": args.cutoff if args.cutoff > 0 else None,
             "mesh": [int(mesh), int(mesh), 1], "dq_invA": float(b / mesh), "temperatures": args.temperatures,
-            "isotope": not args.no_isotope, "boundary_mfp_um": args.boundary_mfp, "lbte": args.lbte,
+            "isotope": not args.no_isotope, "boundary_mfp_um": args.boundary_mfp, "transport": args.transport,
+            "lbte_max_gb": args.lbte_max_gb,
             "wigner": args.wigner, "fc2_variants": args.fc2_variants, "stress_threshold_gpa": args.stress_threshold_gpa,
             "allow_imaginary": args.allow_imaginary,
             "dft_fc2_dir": str(src.relative_to(WORKFLOW_ROOT)) if args.fc2 == "dft" else None,

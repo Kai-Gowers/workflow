@@ -13,6 +13,9 @@ Checks (all with the same model):
   mesh*        q-mesh length 60 / 150 A                                         (vs base 100 A)
   rep2         2x2 repeat of the cell with primitive reduction off, k2/k3/mesh halved = the same physical supercells and
                q-sampling: kappa_sheet must equal base to numerical precision (atom mapping / normalisation / sampling)
+  mscan_m<n> / mscan_rep2_m<n>   (added 2026-11-03 after the first report: mesh 20/32/48 not converged, rep2 -3.3 %)
+               q-mesh scan n = 32..96 at 300 K with LBTE (+ its RTA), primitive vs 2x2 repeat at the SAME q-point set
+               (rep2 mesh n/2). Both converging to one value = mesh converged and cross-cell comparison safe.
 """
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tc_common import DEFAULT_MODEL, RESULTS, RUNS, TC_ROOT, read_json, write_json  # noqa: E402
 
 BUILD = [sys.executable, str(TC_ROOT / "build_cells.py")]
+MSCAN = (32, 48, 64, 80, 96)  # primitive-cell q-mesh n (rep2 uses n/2: identical q-point set)
 
 
 def configs(a: float) -> dict[str, list[str]]:
@@ -50,6 +54,10 @@ def configs(a: float) -> dict[str, list[str]]:
         "mesh60": ["--k2", str(k2_base), "--k3", "4", "--mesh-length", "60"],
         "mesh150": ["--k2", str(k2_base), "--k3", "4", "--mesh-length", "150"],
         "rep2": ["--repeat", "2", "--k2", str(k2_base // 2), "--k3", "2", "--mesh", str(n_base // 2)],
+        **{f"mscan_m{n}": ["--k2", str(k2_base), "--k3", "4", "--mesh", str(n), "--temperatures", "300",
+                           "--transport", "lbte"] for n in MSCAN},
+        **{f"mscan_rep2_m{n}": ["--repeat", "2", "--k2", str(k2_base // 2), "--k3", "2", "--mesh", str(n // 2),
+                                "--temperatures", "300", "--transport", "lbte"] for n in MSCAN},
     }
 
 
@@ -107,7 +115,8 @@ def main() -> None:
         k = read_json(res)
         T = k["temperatures_K"]
         iT = min(range(len(T)), key=lambda i: abs(T[i] - 300))
-        row = {"params": {p: k["params"][p] for p in ("k2", "k3", "amplitude", "cutoff_pair_distance", "mesh", "lbte", "wigner")},
+        row = {"params": {p: k["params"][p] for p in ("k2", "k3", "amplitude", "cutoff_pair_distance", "mesh", "wigner")},
+               "transport": k.get("transport", "LBTE" if k["params"].get("lbte") else "RTA"),
                "n_supercells": (k.get("estimate") or {}).get("n_supercells_to_compute"),
                "fc3_residuals": k["fc3_residuals"]["symmetrized"]}
         for v, e in k["results"].items():
@@ -143,6 +152,21 @@ def main() -> None:
         rel_txt = f"{row['rel_vs_base']:+.2%}" if "rel_vs_base" in row else ""
         lines.append(f"| {name} | {p['k3']} | {p['amplitude']} | {p['cutoff_pair_distance']} | {p['mesh'][0]} | "
                      f"{row['n_supercells']} | {s_txt} | {rel_txt} | {extra} |")
+    ms = [n for n in MSCAN if f"mscan_m{n}" in rep["checks"] or f"mscan_rep2_m{n}" in rep["checks"]]
+    if ms:
+        lines += ["", "## q-mesh scan at 300 K (projected FC2): primitive vs 2x2 repeat on the same q-point set", "",
+                  "| n (primitive) | prim LBTE | prim RTA | rep2 LBTE | rep2 RTA | rep2/prim − 1 (LBTE) |", "|---|---|---|---|---|---|"]
+
+        def g(name, key):
+            v = rep["checks"].get(name, {}).get(key)
+            return v
+
+        for n in ms:
+            pl, pr = g(f"mscan_m{n}", "sheet300_projected"), g(f"mscan_m{n}", "kappa_RTA_sheet300_projected")
+            rl, rr = g(f"mscan_rep2_m{n}", "sheet300_projected"), g(f"mscan_rep2_m{n}", "kappa_RTA_sheet300_projected")
+            fmt = lambda v: "-" if v is None else f"{v:.2f}"  # noqa: E731
+            d = f"{rl / pl - 1:+.2%}" if (pl and rl) else ""
+            lines.append(f"| {n} | {fmt(pl)} | {fmt(pr)} | {fmt(rl)} | {fmt(rr)} | {d} |")
     (out / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
