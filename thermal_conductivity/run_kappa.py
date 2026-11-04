@@ -258,15 +258,19 @@ def main() -> None:
                 if name in arrs:
                     a = arrs[name]
                     entry[f"{name}_sheet_nWK"] = (0.5 * (a[:, 0] + a[:, 1]) * h * 0.1).tolist()
-            fq, cum, ktot = cumulative(k["tc"], iT)
-            n_q = int(np.prod(params["mesh"]))  # phono3py: kappa = sum(mode_kappa) / N_q
-            entry["mode_kappa_sum_over_kappa"] = float(ktot / n_q / inpl[iT]) if inpl[iT] else None
-            with open(out / f"kappa_cumulative_{int(T[iT])}K_{variant}.csv", "w", newline="") as fh:
-                w = csv.writer(fh)
-                w.writerow(["freq_THz", "cumulative_fraction"])
-                step = max(1, len(fq) // 400)
-                for x, y in zip(fq[::step], cum[::step] / cum[-1]):
-                    w.writerow([f"{x:.4f}", f"{y:.5f}"])
+            try:  # the Wigner (SMM19) solver exposes mode_kappa_matrix instead of mode_kappa: no cumulative then
+                fq, cum, ktot = cumulative(k["tc"], iT)
+            except AttributeError:
+                fq = None
+            if fq is not None:
+                n_q = int(np.prod(params["mesh"]))  # phono3py: kappa = sum(mode_kappa) / N_q
+                entry["mode_kappa_sum_over_kappa"] = float(ktot / n_q / inpl[iT]) if inpl[iT] else None
+                with open(out / f"kappa_cumulative_{int(T[iT])}K_{variant}.csv", "w", newline="") as fh:
+                    w = csv.writer(fh)
+                    w.writerow(["freq_THz", "cumulative_fraction"])
+                    step = max(1, len(fq) // 400)
+                    for x, y in zip(fq[::step], cum[::step] / cum[-1]):
+                        w.writerow([f"{x:.4f}", f"{y:.5f}"])
             results[variant] = entry
             for j, Tj in enumerate(T):
                 rows.append([variant, Tj, kap[j, 0], kap[j, 1], inpl[j], inpl[j] * h * 0.1, inpl[j] * h / t_eff])
