@@ -51,8 +51,13 @@ template `common/staticpoint_templates_lrealf/` (gitignored). To recreate the te
 - 468/468 statics finished and SCF-converged.
 - The 4 probe bilayers (MoS2_3R, WS2_2H, MoS2_MoTe2_2H, MoTe2_WSe2_2H) land within ~0.03 THz of the probe Γ shear and
   breathing. This is the independent check that the supercell redo is right.
-- Intralayer optical modes (above 3 THz) barely move: RMS ≲ 0.03 THz vs the old plain rebuild. A large shift means
-  something other than the interlayer block changed, so investigate before promoting.
+- Intralayer optical modes (above 3 THz): for the 4 probe bilayers, all optical Γ modes within ~0.01 THz of the 1×1
+  grid-tight probe (`bilayer_examples_registry_scan/<m>/gamma_probe/a0.010`). Changed 2026-11-10 (user decision): the old
+  criterion "RMS ≲ 0.03 THz vs the old plain rebuild" assumed the old optical modes were right, but LREAL=Auto also shifts
+  them. Old − probe optical Γ RMS: WS2_2H 0.029, MoS2_MoTe2_2H 0.024, MoS2_3R 0.034, MoTe2_WSe2_2H 0.055 THz (max 0.16);
+  redo − probe: WS2_2H 0.002, MoS2_MoTe2_2H 0.002 (max 0.006). `band_rms_optical_gt3THz` in verification.csv
+  (0.01–0.08 THz on 29/42) therefore measures the old LREAL error and is informational only; a value far above ~0.1 THz
+  would still warrant a look. Diagnostic scripts used: `/scratch/gowers/lrealf_optshift_2026-11-10/`.
 - Acoustic modes at Γ near 0. Mesh minimum ≥ −0.01 THz, otherwise `needs_hiphive` is flagged.
   For flagged bilayers: `TWIST_VARIANT=lrealf python3 phonopy/hiphive_fit_force_constants.py --bilayer <m>_staticpoint`
   (variant-aware: writes into `FINAL_RESULTS_LREALF/<m>`, backup in `backups/`). Rerun verify afterwards.
