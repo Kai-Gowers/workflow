@@ -13,9 +13,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.917052331601443e-06,
@@ -56,9 +56,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 6.665549870553053e-07,
@@ -80,9 +80,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.282783643669072e-06,
@@ -104,9 +104,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 4622,
    "fc3_residuals": {
     "translational_max": 3.48323800358763e-14,
@@ -128,9 +128,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 6858,
    "fc3_residuals": {
     "translational_max": 3.242545121295848e-14,
@@ -152,9 +152,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 4914,
    "fc3_residuals": {
     "translational_max": 2.569744618725195e-05,
@@ -176,9 +176,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 7578,
    "fc3_residuals": {
     "translational_max": 4.6927739472124586e-14,
@@ -200,9 +200,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 4.045375145977914e-14,
@@ -224,9 +224,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.3687981677929992e-07,
@@ -248,9 +248,9 @@
      32,
      1
     ],
-    "lbte": true,
     "wigner": false
    },
+   "transport": "LBTE",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.9161207767959265e-06,
@@ -273,9 +273,9 @@
      32,
      1
     ],
-    "lbte": false,
     "wigner": true
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.9181791890698907e-06,
@@ -299,9 +299,9 @@
      20,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.919988122378591e-06,
@@ -323,9 +323,9 @@
      48,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.9147231095917316e-06,
@@ -347,9 +347,9 @@
      16,
      1
     ],
-    "lbte": false,
     "wigner": false
    },
+   "transport": "RTA",
    "n_supercells": 2130,
    "fc3_residuals": {
     "translational_max": 1.911567083096033e-06,
@@ -359,6 +359,356 @@
    "sheet300_projected": 113.48289054558569,
    "status_projected": "ran",
    "rel_vs_base": -0.033413748829325574
+  },
+  "mscan_m32": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     32,
+     32,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.909902548113962e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004596948882349
+   },
+   "sheet300_projected": 148.2965236188937,
+   "kappa_RTA_sheet300_projected": 117.42501498955733,
+   "status_projected": "ran",
+   "rel_vs_base": 0.2631100612373818
+  },
+  "mscan_m48": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     48,
+     48,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9099661993926542e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004639985818225
+   },
+   "sheet300_projected": 153.89004320018645,
+   "kappa_RTA_sheet300_projected": 121.9810846191087,
+   "status_projected": "ran",
+   "rel_vs_base": 0.31075265385146134
+  },
+  "mscan_m64": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     64,
+     64,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9168469426178447e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004632551174496
+   },
+   "sheet300_projected": 158.43998406210056,
+   "kappa_RTA_sheet300_projected": 125.3534324446463,
+   "status_projected": "ran",
+   "rel_vs_base": 0.3495066039810555
+  },
+  "mscan_m80": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     80,
+     80,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.915750019121365e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30046354520728513
+   },
+   "sheet300_projected": 160.26698817229422,
+   "kappa_RTA_sheet300_projected": 126.70012478026098,
+   "status_projected": "ran",
+   "rel_vs_base": 0.3650680427605526
+  },
+  "mscan_m96": {
+   "status": "missing"
+  },
+  "mscan_rep2_m32": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     16,
+     16,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9105764261645453e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004640574406966
+   },
+   "sheet300_projected": 137.16897905038053,
+   "kappa_RTA_sheet300_projected": 113.29310725016147,
+   "status_projected": "ran",
+   "rel_vs_base": 0.1683316189761388
+  },
+  "mscan_rep2_m48": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     24,
+     24,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9091494130943354e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004651997336907
+   },
+   "sheet300_projected": 146.16930452464527,
+   "kappa_RTA_sheet300_projected": 119.06393632888302,
+   "status_projected": "ran",
+   "rel_vs_base": 0.24499155262482297
+  },
+  "mscan_rep2_m64": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     32,
+     32,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.912255705650845e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30046201105125725
+   },
+   "sheet300_projected": 152.37196196669564,
+   "kappa_RTA_sheet300_projected": 122.89483825240096,
+   "status_projected": "ran",
+   "rel_vs_base": 0.2978224540530785
+  },
+  "mscan_rep2_m80": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     40,
+     40,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "LBTE",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9135455918001254e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30046223578562575
+   },
+   "sheet300_projected": 155.14032334576382,
+   "kappa_RTA_sheet300_projected": 124.05757203164478,
+   "status_projected": "ran",
+   "rel_vs_base": 0.32140186795780545
+  },
+  "mscan_rep2_m96": {
+   "status": "missing"
+  },
+  "rscan_m96": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     96,
+     96,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9172887962687346e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30045865263000554
+   },
+   "sheet300_projected": 125.6486944912863,
+   "status_projected": "ran",
+   "rel_vs_base": 0.07020802861939468
+  },
+  "rscan_m128": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     128,
+     128,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9156305737094703e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.300462629309774
+   },
+   "sheet300_projected": 126.07873648579148,
+   "status_projected": "ran",
+   "rel_vs_base": 0.07387089513007572
+  },
+  "rscan_m160": {
+   "params": {
+    "k2": 8,
+    "k3": 4,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     160,
+     160,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9087550112428797e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004610418293008
+   },
+   "sheet300_projected": 125.4426665370117,
+   "status_projected": "ran",
+   "rel_vs_base": 0.06845319326931465
+  },
+  "rscan_rep2_m96": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     48,
+     48,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9107543622522843e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30045896758737517
+   },
+   "sheet300_projected": 123.75204675689753,
+   "status_projected": "ran",
+   "rel_vs_base": 0.054053402890701374
+  },
+  "rscan_rep2_m128": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     64,
+     64,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.9176307292697453e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.30046617864437225
+   },
+   "sheet300_projected": 124.67364056927664,
+   "status_projected": "ran",
+   "rel_vs_base": 0.06190304351870224
+  },
+  "rscan_rep2_m160": {
+   "params": {
+    "k2": 4,
+    "k3": 2,
+    "amplitude": 0.03,
+    "cutoff_pair_distance": 6.0,
+    "mesh": [
+     80,
+     80,
+     1
+    ],
+    "wigner": false
+   },
+   "transport": "RTA",
+   "n_supercells": 2130,
+   "fc3_residuals": {
+    "translational_max": 1.911221467877297e-06,
+    "permutation_jk_max": 0.0,
+    "rms": 0.3004574496507478
+   },
+   "sheet300_projected": 124.44002402649777,
+   "status_projected": "ran",
+   "rel_vs_base": 0.05991322340387728
   }
  }
 }
