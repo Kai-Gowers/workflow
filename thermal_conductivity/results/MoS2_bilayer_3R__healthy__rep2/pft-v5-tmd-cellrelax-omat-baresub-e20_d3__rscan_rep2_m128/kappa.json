@@ -1,0 +1,194 @@
+{
+ "label": "MLIP FC3 / model FC2 / RTA / 3-phonon + isotope",
+ "transport": "RTA",
+ "transport_reason": "requested rta",
+ "run_id": "MoS2_bilayer_3R__healthy__rep2",
+ "tag": "pft-v5-tmd-cellrelax-omat-baresub-e20_d3__rscan_rep2_m128",
+ "meta": {
+  "name": "MoS2_bilayer_3R",
+  "source": "healthy",
+  "source_poscar": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+  "repeat": 2,
+  "n_atoms_source": 6,
+  "n_atoms": 24,
+  "a_cell_A": 6.307972,
+  "material": "MoS2",
+  "theta_deg": 0.0,
+  "twist_json": null,
+  "thickness_ref": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+  "thickness_A": 12.051108292213488,
+  "source_git": {
+   "repo": "/home/gowers/twist/workflow",
+   "head": "2f0d1587161ee633ec61d4a756d57678fc802e39",
+   "dirty": true,
+   "path": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_3R/POSCAR",
+   "path_last_commit": "118ddff0da97037329fda8be8ac6cca3a326d38c"
+  }
+ },
+ "params": {
+  "run_id": "MoS2_bilayer_3R__healthy__rep2",
+  "tag": "pft-v5-tmd-cellrelax-omat-baresub-e20_d3__rscan_rep2_m128",
+  "model": "/home/gowers/twist/nequix/checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx",
+  "model_is_path": true,
+  "d3": true,
+  "relax": true,
+  "fmax": 0.0001,
+  "max_steps": 3000,
+  "fc2": "model",
+  "k2": 4,
+  "k3": 2,
+  "amplitude": 0.03,
+  "cutoff_pair_distance": 6.0,
+  "mesh": [
+   64,
+   64,
+   1
+  ],
+  "dq_invA": 0.017971300485264966,
+  "temperatures": [
+   300.0
+  ],
+  "isotope": true,
+  "boundary_mfp_um": null,
+  "transport": "rta",
+  "lbte_max_gb": 24.0,
+  "wigner": false,
+  "fc2_variants": [
+   "projected"
+  ],
+  "stress_threshold_gpa": 0.3,
+  "allow_imaginary": false,
+  "dft_fc2_dir": null
+ },
+ "relax": {
+  "rattle_A": 0.0,
+  "fmax0": 0.007705152527404287,
+  "gap0_A": 2.898668530333209,
+  "steps": 13,
+  "converged": true,
+  "fmax_final": 4.782569268643281e-05,
+  "stress_inplane_GPa": 0.5015884993006052,
+  "max_disp_A": 0.002742015081748306,
+  "layer_slide_A": 1.188786643054886e-07,
+  "gap_A": 2.893406687804612,
+  "energy_per_atom_eV": -7.644365390278783,
+  "max_force_eVA": 4.782569268643281e-05,
+  "stress_GPa_ase_sign": [
+   [
+    0.5015876881977452,
+    -7.9924767122249e-07,
+    9.418860920357013e-07
+   ],
+   [
+    -7.9924767122249e-07,
+    0.5015893104034651,
+    -1.2504693447209916e-05
+   ],
+   [
+    9.418860920357013e-07,
+    -1.2504693447209916e-05,
+    0.03880434856562259
+   ]
+  ],
+  "seconds": 6.846195697784424,
+  "provenance": {
+   "model": "/home/gowers/twist/nequix/checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx",
+   "d3": true,
+   "jax_enable_x64": false,
+   "jax": "0.5.3",
+   "nequix_git": {
+    "repo": "/home/gowers/twist/nequix",
+    "head": "15cbe7ced0b6eab07110bbb50dda9b326d98e3d3",
+    "dirty": false
+   },
+   "model_sha256": "1dd516a68e5a18d982c62685050a18b5d3adb4547c80e3a3d2526c518586419b"
+  }
+ },
+ "h_A": 20.487307594763532,
+ "area_A2": 34.45959314147001,
+ "thickness_A": 12.051108292213488,
+ "temperatures_K": [
+  300.0
+ ],
+ "fc3_residuals": {
+  "unsymmetrized": {
+   "translational_max": 1.0678373229154556,
+   "permutation_jk_max": 0.0,
+   "rms": 0.3004678449666544
+  },
+  "symmetrized": {
+   "translational_max": 1.9176307292697453e-06,
+   "permutation_jk_max": 0.0,
+   "rms": 0.30046617864437225
+  }
+ },
+ "force_handoff": {
+  "n_total": 4914,
+  "n_evaluated": 2130,
+  "max_position_mismatch_A": 4.955844011435714e-09
+ },
+ "estimate": {
+  "spacegroup": "P3m1",
+  "n_symops": 96,
+  "n_primitive": 24,
+  "n_bands": 72,
+  "n_fc3_supercell": 96,
+  "n_fc2_supercell": 384,
+  "n_displacements_total": 4914,
+  "n_supercells_to_compute": 2130,
+  "fc3_compact_GB": 0.04449462890625,
+  "fc2_full_GB": 0.0098876953125,
+  "mesh": [
+   64,
+   64,
+   1
+  ],
+  "n_q": 4096,
+  "n_ir_q": 374,
+  "rta_work_units": 571780104192.0,
+  "lbte_collision_GB_per_T": 48.62289619445801,
+  "lbte_collision_GB_all_T": 48.62289619445801
+ },
+ "results": {
+  "projected": {
+   "fc2_variant": "projected",
+   "min_freq_THz": -9.34823779105906e-07,
+   "status": "ran",
+   "seconds": 4380.111251831055,
+   "kappa_cell_WmK": {
+    "kappa": [
+     [
+      60.85408733802916,
+      60.85408733802508,
+      9.49684566465276e-22,
+      -4.8006280459135296e-30,
+      -3.068226906164354e-30,
+      -2.488343013653655e-13
+     ]
+    ]
+   },
+   "kappa_cell_inplane_WmK": [
+    60.85408733802712
+   ],
+   "kappa_sheet_nWK": [
+    124.67364056927664
+   ],
+   "kappa_2D_WmK": [
+    103.45408699864666
+   ],
+   "anisotropy_xx_minus_yy_rel": 6.702122210145039e-14,
+   "mode_kappa_sum_over_kappa": 0.9999999999999994
+  }
+ },
+ "versions": {
+  "phono3py": "4.1.0",
+  "phonopy": "4.1.0",
+  "numpy": "2.4.2"
+ },
+ "workflow_git": {
+  "repo": "/home/gowers/twist/workflow",
+  "head": "76088c7c0aaa2f385f07b840980cc3bafeb8fecb",
+  "dirty": false
+ },
+ "limitations": "3-phonon scattering only, 0 K force constants (no 4-phonon, no temperature renormalisation, no thermal expansion); fixed in-plane cell; MLIP FC3 not validated against DFT. Status levels: ran < converged < validated (see README)."
+}
