@@ -76,3 +76,14 @@ template `common/staticpoint_templates_lrealf/` (gitignored). To recreate the te
 
 Not in scope: the 6 monolayers (no interlayer block; LREAL noise there is in the ≲0.02 THz ZA class), and the twisted
 cells (already redone grid-tight).
+
+## Force-constant correction (2026-11-19, user rule: minimum mesh frequency must be 0.00, no dips)
+Per-bilayer method in `FINAL_RESULTS_LREALF/verification.csv` column `fc_correction`:
+- `invariance_projection` (15): `phonopy/project_invariant_force_constants.py` (default pins: rigid-layer Γ block +
+  3 lowest optical Γ modes). Γ shear/breathing unchanged from raw DFT; raw FCs kept in `<m>/plain_phonopy/`.
+- `hiphive` (4: MoSe2_MoTe2_2H, MoTe2_bilayer_3R, WTe2_bilayer_2H, WTe2_bilayer_3R): projection DEEPENS their ZA dip
+  (q⁴-type telluride error), so hiphive is used; pre-fit FCs in `backups/pre_hiphive_fit_correction_*`. Cost: breathing
+  vs grid-tight probe −0.054 (MoSe2_MoTe2_2H, WTe2_2H) and −0.122 (WTe2_3R).
+- `none` (23): no negative mesh frequency.
+Γ probe comparison for all 42: `probe_vs_lrealf_42.csv` (old refs / pre-correction). Open: WS2_bilayer_3R breathing
+−0.225 vs probe (raw DFT, unexplained).
