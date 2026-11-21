@@ -85,5 +85,20 @@ Per-bilayer method in `FINAL_RESULTS_LREALF/verification.csv` column `fc_correct
   (q⁴-type telluride error), so hiphive is used; pre-fit FCs in `backups/pre_hiphive_fit_correction_*`. Cost: breathing
   vs grid-tight probe −0.054 (MoSe2_MoTe2_2H, WTe2_2H) and −0.122 (WTe2_3R).
 - `none` (23): no negative mesh frequency.
-Γ probe comparison for all 42: `probe_vs_lrealf_42.csv` (old refs / pre-correction). Open: WS2_bilayer_3R breathing
-−0.225 vs probe (raw DFT, unexplained).
+Γ probe comparison for all 42: `probe_vs_lrealf_42.csv` (old refs / pre-correction; its WS2_bilayer_3R row is the
+EDIFF 1E-6 result, superseded below).
+
+## EDIFF 1E-8 supercell reruns (2026-11-21)
+At EDIFF 1E-6 the 4×4×1 supercell forces carry a small, coherent SCF error (per-atom ≤4e-4 eV/Å) that adds up over the
+other layer's atoms and softens the interlayer zz block. WS2_bilayer_3R (one-factor rerun, EDIFF 1E-6 → 1E-8, same
+displacements; jobs 3492500–511): Γ breathing 0.749 → 0.960 THz vs probe 0.974, shear 0.575 → 0.579 vs 0.594, Γ zz
+sum-rule violation 0.19 → 0.006 eV/Å². Installed in the run dir (`disp-XXX/` = EDIFF 1E-8 outputs, old ones in
+`disp-XXX/ediff6_<jobid>/`, `ediff8_provenance.json`) and `FINAL_RESULTS_LREALF/WS2_bilayer_3R` (old copy in
+`backups/lrealf_ediff6_2026-11-21/`). Analysis: `/scratch/gowers/lrealf_ediff8_2026-11-19/analyze.{py,log}`.
+User 2026-11-21: rerun at EDIFF 1E-8 only the cells that need it (MoS2_bilayer_3R, MoTe2_WSe2_3R and the 4 hiphive
+tellurides), not all 42.
+
+**Re-postprocess gotcha:** the phonopy CLI READS an existing `FORCE_CONSTANTS` in the run dir instead of rebuilding from
+the new `FORCE_SETS` (`--noreadfc` is off by default), so `postprocess` on a run dir that was postprocessed before silently
+returns the OLD force constants. Move `FORCE_CONSTANTS`, `band.*` and `phonopy.yaml` out of the run dir first, and check
+the Γ values from `FORCE_SETS` against `FORCE_CONSTANTS`.
