@@ -98,6 +98,20 @@ sum-rule violation 0.19 → 0.006 eV/Å². Installed in the run dir (`disp-XXX/`
 User 2026-11-21: rerun at EDIFF 1E-8 only the cells that need it (MoS2_bilayer_3R, MoTe2_WSe2_3R and the 4 hiphive
 tellurides), not all 42.
 
+**Installed 2026-11-26 (user go):** MoS2_bilayer_3R, MoTe2_WSe2_3R, MoSe2_MoTe2_2H, WTe2_bilayer_2H, WTe2_bilayer_3R. Same
+layout as WS2_3R (`disp-XXX/ediff6_<jobid>/`, `ediff8_provenance.json`), old results in `backups/lrealf_ediff6_2026-11-26/`.
+EDIFF 1E-8 puts Γ shear and breathing within 0.013 THz of the probe in all five. It does **not** remove the ≈−0.025 THz
+near-Γ ZA dips, so those are not SCF noise. Corrections (no-dip rule):
+- MoS2_bilayer_3R: invariance projection (Γ exact, mesh min 0).
+- MoTe2_WSe2_3R: none needed.
+- 3 tellurides: projection deepens the dip, so hiphive is used with the best cutoff from a scan on the E8 data:
+  MoSe2_MoTe2_2H 7.0 Å, WTe2_bilayer_2H 7.9 Å (= auto), WTe2_bilayer_3R 6.7 Å (auto 6.32 gave breathing −0.125).
+  hiphive's Γ error is intrinsic (same on E6 and E8 input). Shear/breathing vs probe: +0.026/−0.016, +0.026/−0.056,
+  +0.039/−0.031 THz.
+
+Analysis: `/scratch/gowers/lrealf_ediff8_2026-11-21/{analyze.log, analysis/, hiphive/check.log, postprocess_install.log}`.
+MoTe2_bilayer_3R (2 statics still queued) is pending.
+
 **Re-postprocess gotcha:** the phonopy CLI READS an existing `FORCE_CONSTANTS` in the run dir instead of rebuilding from
 the new `FORCE_SETS` (`--noreadfc` is off by default), so `postprocess` on a run dir that was postprocessed before silently
 returns the OLD force constants. Move `FORCE_CONSTANTS`, `band.*` and `phonopy.yaml` out of the run dir first, and check
