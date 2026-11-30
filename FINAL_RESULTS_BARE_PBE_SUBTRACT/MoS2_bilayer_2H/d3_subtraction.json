@@ -1,6 +1,6 @@
 {
   "material": "MoS2_bilayer_2H",
-  "source": "FINAL_RESULTS_CELLRELAX/MoS2_bilayer_2H",
+  "source": "FINAL_RESULTS_HEALTHY/MoS2_bilayer_2H",
   "n_displacements": 6,
   "n_atoms_supercell": 96,
   "dim": "4 4 1",
@@ -17,7 +17,7 @@
   "max_abs_F_d3_eq_eV_per_A": 0.11697734850689981,
   "max_abs_F_d3_disp_eV_per_A": 0.1172205034998932,
   "max_abs_dF_d3_eV_per_A": 0.0002444078041538428,
-  "max_abs_F_ref_disp_eV_per_A": 0.23298367,
+  "max_abs_F_ref_disp_eV_per_A": 0.23194159,
   "stress_d3_eq_eV_per_A3": [
     [
       0.013539560036213129,
@@ -36,8 +36,8 @@
     ]
   ],
   "reference_fc_is_plain_phonopy_rebuild": true,
-  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.00025516822357252167,
-  "reference_fc_reproduce_freq_rms_THz": 0.00011274914148216953,
+  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.00026397447870918356,
+  "reference_fc_reproduce_freq_rms_THz": 0.0001188768477496991,
   "hiphive_rotational_fit_required": false,
   "note": "F_bare(disp) = F_ref(disp) - (F_D3(disp) - F_D3(eq)); geometry is the PBE+D3 minimum, not a bare-PBE one"
 }

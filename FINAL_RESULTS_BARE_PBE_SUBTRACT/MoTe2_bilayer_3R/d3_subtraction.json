@@ -17,7 +17,7 @@
   "max_abs_F_d3_eq_eV_per_A": 0.15394734680158542,
   "max_abs_F_d3_disp_eV_per_A": 0.15412625580923972,
   "max_abs_dF_d3_eV_per_A": 0.00018053212882024328,
-  "max_abs_F_ref_disp_eV_per_A": 0.15260464,
+  "max_abs_F_ref_disp_eV_per_A": 0.1506076,
   "stress_d3_eq_eV_per_A3": [
     [
       0.013526664294611475,
@@ -35,9 +35,9 @@
       0.010370652107594164
     ]
   ],
-  "reference_fc_is_plain_phonopy_rebuild": true,
-  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.0007775856962130082,
-  "reference_fc_reproduce_freq_rms_THz": 0.0002639754057058376,
-  "hiphive_rotational_fit_required": false,
+  "reference_fc_is_plain_phonopy_rebuild": false,
+  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.029287389677982414,
+  "reference_fc_reproduce_freq_rms_THz": 0.012167902920918726,
+  "hiphive_rotational_fit_required": true,
   "note": "F_bare(disp) = F_ref(disp) - (F_D3(disp) - F_D3(eq)); geometry is the PBE+D3 minimum, not a bare-PBE one"
 }

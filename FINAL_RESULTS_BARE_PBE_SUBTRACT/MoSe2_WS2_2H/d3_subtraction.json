@@ -1,6 +1,6 @@
 {
   "material": "MoSe2_WS2_2H",
-  "source": "FINAL_RESULTS_CELLRELAX/MoSe2_WS2_2H",
+  "source": "FINAL_RESULTS_HEALTHY/MoSe2_WS2_2H",
   "n_displacements": 12,
   "n_atoms_supercell": 96,
   "dim": "4 4 1",
@@ -17,7 +17,7 @@
   "max_abs_F_d3_eq_eV_per_A": 0.13514006426054664,
   "max_abs_F_d3_disp_eV_per_A": 0.13536068431708745,
   "max_abs_dF_d3_eV_per_A": 0.00022252408710679572,
-  "max_abs_F_ref_disp_eV_per_A": 0.23019706,
+  "max_abs_F_ref_disp_eV_per_A": 0.23196368,
   "stress_d3_eq_eV_per_A3": [
     [
       0.013575667201842598,
@@ -36,8 +36,8 @@
     ]
   ],
   "reference_fc_is_plain_phonopy_rebuild": false,
-  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.3967751184367611,
-  "reference_fc_reproduce_freq_rms_THz": 0.06027086604434418,
+  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.0028460611587655055,
+  "reference_fc_reproduce_freq_rms_THz": 0.005540709673412174,
   "hiphive_rotational_fit_required": true,
   "note": "F_bare(disp) = F_ref(disp) - (F_D3(disp) - F_D3(eq)); geometry is the PBE+D3 minimum, not a bare-PBE one"
 }

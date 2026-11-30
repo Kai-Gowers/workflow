@@ -1,0 +1,120 @@
+{
+ "cell": "MoS2_bilayer_2H",
+ "raw_fc": "plain_phonopy/FORCE_CONSTANTS",
+ "method": "cutoff-free translational+rotational+Huang projection, phonopy-consistent multiplicity vectors, orbit parameters, uniform min-norm (phonopy/project_invariant_force_constants.py)",
+ "pin_layers": true,
+ "pin_gamma_exact": 3,
+ "rotational": true,
+ "huang": true,
+ "Np": 6,
+ "Ns": 96,
+ "n_params": 2628,
+ "n_constraints": 234,
+ "n_invariance_rows": 144,
+ "n_pairs_multi_image": 126,
+ "perm_sym_err_input": 0.0,
+ "resid_input": {
+  "t": 8.010925907006583e-14,
+  "r": 0.3418459729036482,
+  "h": 1.4848420318300486
+ },
+ "resid_projected": {
+  "t": 1.0350054147068022e-13,
+  "r": 1.826663820203578e-14,
+  "h": 7.877032359715486e-14
+ },
+ "fc_rms": 1.2438574048348454,
+ "dPhi_rms": 0.0005016508506768275,
+ "dPhi_max": 0.0023535240487794844,
+ "dPhi_rms_inter": 0.0005000983263737722,
+ "dPhi_rms_intra": 0.0005031985849818352,
+ "raw": {
+  "K_prim": 0.17219221574438304,
+  "gamma6": [
+   2.539263584143052e-07,
+   4.6106524369437325e-07,
+   4.849398990385785e-07,
+   0.7208010592017878,
+   0.7208010592018314,
+   1.385828570782923
+  ],
+  "GM": {
+   "min": 2.539263584143052e-07,
+   "q_at_min_invA": 0.0,
+   "a_q2": 5.610164250932508,
+   "b_q4": 99.79911327151585,
+   "char_at_min": {
+    "f": 2.6369864659737287e-07,
+    "z_frac": 0.9821523283178816,
+    "rigid_frac": 1.0,
+    "inphase_frac": 1.0
+   }
+  },
+  "GK": {
+   "min": 2.539263584143052e-07,
+   "q_at_min_invA": 0.0,
+   "a_q2": 5.647368910318767,
+   "b_q4": 98.02243338862385,
+   "char_at_min": {
+    "f": 2.6369864659737287e-07,
+    "z_frac": 0.9821523283178816,
+    "rigid_frac": 1.0,
+    "inphase_frac": 1.0
+   }
+  },
+  "mesh": [
+   96,
+   96,
+   1
+  ],
+  "mesh_min": 0.005525563968431894,
+  "mesh_n_neg": 0,
+  "band_min": 2.539263584143052e-07
+ },
+ "projected": {
+  "K_prim": 0.1721922154561617,
+  "gamma6": [
+   -2.0430651733953324e-07,
+   4.404268198719483e-07,
+   4.6273740964943345e-07,
+   0.7208167010690398,
+   0.720816701069056,
+   1.3858291243298948
+  ],
+  "GM": {
+   "min": -2.0430651733953324e-07,
+   "q_at_min_invA": 0.0,
+   "a_q2": 3.858122843721656,
+   "b_q4": 101.00355658304865,
+   "char_at_min": {
+    "f": -1.0940517519418154e-07,
+    "z_frac": 0.969206889695029,
+    "rigid_frac": 0.9999999999999997,
+    "inphase_frac": 1.0
+   }
+  },
+  "GK": {
+   "min": -2.0430651733953324e-07,
+   "q_at_min_invA": 0.0,
+   "a_q2": 3.8894247415884187,
+   "b_q4": 99.43232476088728,
+   "char_at_min": {
+    "f": -1.0940517519418154e-07,
+    "z_frac": 0.969206889695029,
+    "rigid_frac": 0.9999999999999997,
+    "inphase_frac": 1.0
+   }
+  },
+  "mesh": [
+   96,
+   96,
+   1
+  ],
+  "mesh_min": 0.004809811298401927,
+  "mesh_n_neg": 0,
+  "band_rmse_vs_raw_all": 0.0065009189003309275,
+  "band_rmse_vs_raw_above1THz": 0.00506069380977469,
+  "band_maxabs_vs_raw_above1THz": 0.06161199497268899,
+  "band_min": -2.0430651733953324e-07
+ }
+}

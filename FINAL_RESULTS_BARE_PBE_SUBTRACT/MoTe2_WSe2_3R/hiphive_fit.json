@@ -1,0 +1,45 @@
+{
+  "method": "hiphive constraint-based fit from bare FORCE_SETS (phonopy/hiphive_fit_force_constants.py recipe)",
+  "cutoff_A": 6.7,
+  "unconstrained_rmse_train_eV_per_A": 0.0012990790059644738,
+  "sweep": [
+    {
+      "lambda": 0.001,
+      "band_min": -0.005671744914032778,
+      "mesh_min": -1.115274003967066e-07,
+      "mesh_n_negative": 0
+    },
+    {
+      "lambda": 0.01,
+      "band_min": -1.2550075464605126e-07,
+      "mesh_min": -1.2550075464605126e-07,
+      "mesh_n_negative": 0
+    },
+    {
+      "lambda": 0.1,
+      "band_min": -8.502134411332384e-08,
+      "mesh_min": -8.502134411332384e-08,
+      "mesh_n_negative": 0
+    },
+    {
+      "lambda": 1.0,
+      "band_min": -7.521734889828549e-08,
+      "mesh_min": -7.521734889828549e-08,
+      "mesh_n_negative": 0
+    },
+    {
+      "lambda": 10.0,
+      "band_min": -1.0173811855389583e-07,
+      "mesh_min": -1.0173811855389583e-07,
+      "mesh_n_negative": 0
+    },
+    {
+      "lambda": 100.0,
+      "band_min": -1.2554343516925745e-07,
+      "mesh_min": -1.2554343516925745e-07,
+      "mesh_n_negative": 0
+    }
+  ],
+  "chosen_lambda": 100.0,
+  "n_training_structures": 12
+}
