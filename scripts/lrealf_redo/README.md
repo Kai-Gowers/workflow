@@ -80,6 +80,16 @@ results/run dirs copied in (`diff -r` identical for all 42; script + log in `/sc
 Promoted entries carry `plain_phonopy/` + `invariance_projection.json` where projected; the 8 old `FINAL_RESULTS/` mesh-check
 files (computed from the old FCs) are only in the backup. Steps 3–6 still pending (each needs a user go).
 
+**No-dip fix after promotion (2026-11-30, user: no negative frequencies at all).** The 96×96 verify mesh misses shallow
+ZA dips that sit closer to Γ than the first grid point. A dense check (near-Γ 12 directions × 400 points out to |q| = 0.08,
+plus a 192×192 mesh; column `dense_min` in verification.csv) found −0.0004…−0.0153 THz in 20 of the 23 uncorrected cells.
+Fix: invariance projection on 11 (Γ unchanged), hiphive on the 9 tellurides where projection deepens the dip, at the best
+cutoff from a sandbox scan (6.32 Å or 6.7 Å; 4×4 supercells cap the cutoff below L/2 ≈ 7 Å). Result: all 42 dense_min ≥
+−1e-5 THz. Corrections now: none 3 / projection 26 / hiphive 13. Γ vs probe (mean |err| shear/breathing): projection
+0.013/0.010, hiphive 0.037/0.032 (hiphive is systematically +shear / −breathing), all 42 0.020/0.017 THz. Scripts/logs:
+`/scratch/gowers/lrealf_promotion_2026-11-29/` (dense_check.py, proj_sandbox*, hiphive_sandbox/, install_fix.*, final_check.*).
+Use the dense check, not the 96 mesh alone, for the no-dip rule.
+
 Not in scope: the 6 monolayers (no interlayer block; LREAL noise there is in the ≲0.02 THz ZA class), and the twisted
 cells (already redone grid-tight).
 
