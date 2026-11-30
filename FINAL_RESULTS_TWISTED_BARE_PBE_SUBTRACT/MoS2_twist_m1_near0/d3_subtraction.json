@@ -1,0 +1,53 @@
+{
+  "material": "MoS2_twist_m1_near0",
+  "source": "FINAL_RESULTS_TWISTED/MoS2_twist_m1_near0",
+  "n_displacements": 42,
+  "n_atoms_supercell": 168,
+  "dim": "2 2 1",
+  "d3_params": {
+    "s6": 1.0,
+    "s8": 0.7875,
+    "a1": 0.4289,
+    "a2": 4.4407,
+    "s9": 0.0,
+    "cutoff_disp2_A": 50.2022,
+    "cutoff_cn_A": 21.1671
+  },
+  "E_d3_eq_eV": -61.65698745220345,
+  "max_abs_F_d3_eq_eV_per_A": 0.11437991781243223,
+  "max_abs_F_d3_disp_eV_per_A": 0.11468822021933077,
+  "max_abs_dF_d3_eV_per_A": 0.00031075395776894443,
+  "max_abs_F_ref_disp_eV_per_A": 0.2732909,
+  "stress_d3_eq_eV_per_A3": [
+    [
+      0.013227402478629741,
+      3.99503568047732e-17,
+      -2.3301929599280104e-19
+    ],
+    [
+      3.992959761057008e-17,
+      0.013227402478627779,
+      -1.8159656155041287e-17
+    ],
+    [
+      -3.0513160743631204e-19,
+      -1.8190212141848282e-17,
+      0.009115319209440541
+    ]
+  ],
+  "reference_fc_is_plain_phonopy_rebuild": false,
+  "reference_fc_reproduce_maxdiff_eV_per_A2": 0.0005423939676938232,
+  "reference_fc_reproduce_freq_rms_THz": 0.003209497395724837,
+  "hiphive_rotational_fit_required": true,
+  "note": "F_bare(disp) = F_ref(disp) - (F_D3(disp) - F_D3(eq)); geometry is the PBE+D3 minimum, not a bare-PBE one",
+  "control_plain_rebuild_maxdiff_eV_per_A2": 0.0002713517607091376,
+  "gamma_lowest6_plain_bare_THz": [
+    5.3834996322042394e-08,
+    8.891513659383389e-08,
+    1.6407761185870883e-07,
+    0.02567444308735478,
+    0.02567444308809368,
+    1.25371540323916
+  ],
+  "note2": "twisted cell: hiphive flag above does not apply; next step = invariance projection"
+}
