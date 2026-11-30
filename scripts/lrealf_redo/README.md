@@ -110,7 +110,11 @@ near-Γ ZA dips, so those are not SCF noise. Corrections (no-dip rule):
   +0.039/−0.031 THz.
 
 Analysis: `/scratch/gowers/lrealf_ediff8_2026-11-21/{analyze.log, analysis/, hiphive/check.log, postprocess_install.log}`.
-MoTe2_bilayer_3R (2 statics still queued) is pending.
+**Installed 2026-11-29 (user go): MoTe2_bilayer_3R**, same layout, old results in `backups/lrealf_ediff6_2026-11-29/`
+(WAVECARs from the LWAVE fallback left in the scratch rerun dir, not copied). E8 raw Γ vs probe −0.004/−0.000 THz but
+mesh min −0.033 → hiphive at 7.62 Å (= auto 7.88, best of a 6.32–8.4 Å scan): shear/breathing vs probe +0.012/+0.002,
+mesh min 0. Log: `/scratch/gowers/lrealf_ediff8_2026-11-21/{analyze_MoTe2_3R.log, hiphive/run_MoTe2_3R.log,
+postprocess_install_2026-11-29.log}`. All 42 cells are now on their final force constants (all mesh minima 0).
 
 **Re-postprocess gotcha:** the phonopy CLI READS an existing `FORCE_CONSTANTS` in the run dir instead of rebuilding from
 the new `FORCE_SETS` (`--noreadfc` is off by default), so `postprocess` on a run dir that was postprocessed before silently
