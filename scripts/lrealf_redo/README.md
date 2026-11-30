@@ -74,6 +74,12 @@ template `common/staticpoint_templates_lrealf/` (gitignored). To recreate the te
 5. Decide whether the production static template gets `LREAL = .FALSE.` for future runs (host-local file).
 6. Remove `FINAL_RESULTS_LREALF/` and the variant run dirs, and document the date cut in `workflow/CLAUDE.md`.
 
+**Steps 1–2 DONE 2026-11-29 (user go):** the 42 old entries of `FINAL_RESULTS_HEALTHY/`, `FINAL_RESULTS/` and
+`phonopy_bilayer_examples/<m>_staticpoint` were moved to `backups/pre_lrealf_promotion_2026-11-29/`, and the lrealf
+results/run dirs copied in (`diff -r` identical for all 42; script + log in `/scratch/gowers/lrealf_promotion_2026-11-29/`).
+Promoted entries carry `plain_phonopy/` + `invariance_projection.json` where projected; the 8 old `FINAL_RESULTS/` mesh-check
+files (computed from the old FCs) are only in the backup. Steps 3–6 still pending (each needs a user go).
+
 Not in scope: the 6 monolayers (no interlayer block; LREAL noise there is in the ≲0.02 THz ZA class), and the twisted
 cells (already redone grid-tight).
 
