@@ -145,7 +145,8 @@ a1 = 0.4289, a2 = 4.4407, two-body cutoff 50.2022 Å, CN cutoff 21.1671 Å, no t
 D3 term was re-evaluated with simple-dftd3 on every structure (checked against VASP's own `Edisp`: max
 0.85 meV per supercell) and subtracted: `E = E_pbe_d3 − E_d3`, `F = F_pbe_d3 − F_d3`, `σ = σ_pbe_d3 − σ_d3`.
 
-**Train on `displacements.extxyz`.** `materials/<name>/FORCE_SETS` is not training data: it is phonopy's
+**Train on the extxyz files, not on `FORCE_SETS`** — our recipe is `equilibrium.extxyz` + `FORCE_CONSTANTS`
+(see "Training protocol"); `displacements.extxyz` is an optional alternative. `materials/<name>/FORCE_SETS` is not training data: it is phonopy's
 input file holding the same DFT forces, which produced the reference `FORCE_CONSTANTS` / `band.yaml`; keep it
 only if you want to regenerate or refit the reference bands. It differs from the frame forces by one constant
 per atom (the bare-PBE equilibrium force `F_d3(eq)`, removed there because phonopy's finite differences assume
