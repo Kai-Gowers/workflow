@@ -199,7 +199,8 @@ def build(name, grid, dz_list, breathing, dry_run):
         "for d in " + " ".join(d.name for d in dirs) + "; do\n"
         '  if [ -s "$d/vasprun.xml" ] && grep -q "</modeling>" "$d/vasprun.xml"; then continue; fi\n'
         '  echo "=== $d  $(date)"\n'
-        '  ( cd "$d" && mpirun $VASP_PATH/vasp_std > vasp.out 2>&1 )\n'
+        # VASP_RUN is set by a host-local template bat (Perlmutter: srun ...); unset -> the Andromeda mpirun line
+        '  ( cd "$d" && ${VASP_RUN:-mpirun $VASP_PATH/vasp_std} > vasp.out 2>&1 )\n'
         "done\n"
         'echo "=== all done  $(date)"\n'
     )
