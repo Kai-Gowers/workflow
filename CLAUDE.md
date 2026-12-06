@@ -182,6 +182,25 @@ Do not create new top-level folders for anything else:
 
 Ask before adding a new top-level folder.
 
+**Current result / run folders (after the 2026-12-06 cleanup):**
+- `FINAL_RESULTS/` — pipeline output, every material incl. the genuinely unstable ones
+- `FINAL_RESULTS_HEALTHY/` — hand-curated stable subset (73); what the nequix datasets and most scripts read
+- `FINAL_RESULTS_BARE_PBE_SUBTRACT/` — D3-subtracted bare-PBE FCs of the 48 TMDs (current training labels, v7)
+- `FINAL_RESULTS_TWISTED/` — the twisted DFT references (grid-tight + invariance-projected); `FINAL_RESULTS_TWISTED_BARE_PBE_SUBTRACT/` — MoS2 m1 bare-subtract (input of the v7 twm1 datasets)
+- run dirs: `monolayer_examples/`, `bilayer_examples/`, `phonopy_bilayer_examples/` (production); `bilayer_examples_twisted/`,
+  `phonopy_bilayer_examples_twisted_gridtight/` (provenance of the twisted refs; MoS2_WS2 m3 statics prepared, on hold);
+  `bilayer_examples_registry_scan6/` (6×6 registry scan, training data of v7_cotrain_regonly_mae); `bilayer_examples_twisted_slide/`
+
+Removed 2026-12-06 (all in git history ≤ the cleanup commit; run dirs moved, not deleted):
+`FINAL_RESULTS_LREALF/` (42 entries byte-identical to HEALTHY after the 2026-11-29 promotion; `verification.csv` + the
+`scripts/lrealf_redo/` campaign → `backups/lrealf_redo/`), `FINAL_RESULTS_TWISTED_GRIDTIGHT/` (5 cells byte-identical to
+`FINAL_RESULTS_TWISTED/`; the 3 unpromoted MoTe2 m1–m3 → `backups/twisted_gridtight_unpromoted_mote2/`), the bare-PBE route
+(`FINAL_RESULTS_BARE_PBE/` + `*_examples_bare_pbe/` → `backups/bare_pbe/`), the production-INCAR twisted statics
+(`phonopy_bilayer_examples_twisted/` → `backups/twisted_prodincar_statics_2026-12-06/`), and one-off campaign scripts
+(`cellrelax/`, `common/isif4_lattice_extract.py`, `common/fixed_a_scan.py`, `scripts/setup_graphene_dz_scan.py`,
+`scripts/registry_gap_scan_gamma_probe.py`, `twisted/build_gridtight_statics.py`, `twisted/build_m2_dim221_statics.py`,
+`twisted/sliding_scan.py`). Scripts in backups resolve `WORKFLOW_ROOT` from their own location: move them back first.
+
 ### VASP Templates
 
 Templates for INCAR, KPOINTS, and SLURM batch scripts live in (gitignored; host-local):
@@ -242,7 +261,7 @@ those instead of `WORKFLOW_ROOT / "monolayer_examples"`.
   route (gap/slide/a-scan, ISIF=4, intralayer, tight phonopy, ADDGRID test) are archived untracked in
   `backups/bare_pbe/gap_scan_bare_pbe/`; the scripts are also in git history (last tracked at 2262a0f). They
   resolve `WORKFLOW_ROOT` from their own location, so move them back under `workflow/` before re-running any.
-  Batch 8 results in `FINAL_RESULTS_BARE_PBE/` (93c8327) stay as they are.
+  Batch 8 results were in `FINAL_RESULTS_BARE_PBE/` (93c8327); archived 2026-12-06 to `backups/bare_pbe/FINAL_RESULTS_BARE_PBE/`.
 - Bilayer protocol (from batch 8, 2026-09-30; retired 2026-10-06, kept for reference). The PI expects NO imaginary modes, so every bilayer goes through:
   1. ISIF=2 relaxation (the gap stalls 0.25-0.8 Å short of the minimum; don't trust it).
   2. ISIF=4 for `a`: `gap_scan_bare_pbe/setup_isif4.py <names>` → `<name>_isif4/`. Keep only the plateaued `a`
@@ -335,7 +354,8 @@ template was changed; the default dry-run was verified byte-identical before/aft
   cannot carry them). Each host commits its own `FINAL_RESULTS_TWISTED/<name>/`; sync by pull. The Andromeda watchdog was stopped.
 - **Invariance projection = the twisted post-processing step (adopted 2026-10-24).** Grid-tight twisted FCs still carry a
   ≈−0.05 THz near-Γ ZA dip (per-atom rotational-sum-rule violation, not stress). After `postprocess_results.py`, run from the
-  nequix uv env `uv run python ../workflow/phonopy/project_invariant_force_constants.py ../workflow/FINAL_RESULTS_TWISTED_GRIDTIGHT/<name>`:
+  nequix uv env `uv run python ../workflow/phonopy/project_invariant_force_constants.py ../workflow/FINAL_RESULTS_TWISTED/<name>`
+  (historically run on `FINAL_RESULTS_TWISTED_GRIDTIGHT/`, retired 2026-12-06):
   cutoff-free projection onto translational + Born–Huang rotational + Huang invariance with the rigid-layer Γ block and the 3
   lowest optical Γ modes pinned (K, shear pair, breathing unchanged; optical modes move < 0.002 THz). It keeps the raw FCs/bands
   in `<name>/plain_phonopy/`, overwrites `FORCE_CONSTANTS`/`band.*` and writes `invariance_projection.json`; rerun
@@ -364,7 +384,7 @@ template was changed; the default dry-run was verified byte-identical before/aft
   Since the same day the 16 entries of `FINAL_RESULTS/`, `FINAL_RESULTS_HEALTHY/`, `FINAL_RESULTS_BARE_PBE_SUBTRACT/` and the 16
   production run dirs (`*_examples/<m>`, `phonopy_*_examples/<m>_staticpoint`) are the refined-cell ones; the variant result dirs
   and wrappers were removed again (old copies: git history ≤ dd0ab6c, `backups/pre_cellrelax_promotion_2026-10-10/`,
-  `backups/cellrelax/`). See `cellrelax/README.md` "Cleanup".
+  `backups/cellrelax/`). The `cellrelax/` scripts + README were removed 2026-12-06 (git history).
 
 **Registry × gap scan (`scripts/registry_gap_scan.py`, started 2026-10-26)** — interlayer-landscape training data for
 Nequix: the fine-tuned model predicts an imaginary Γ shear pair in twisted cells because its training set holds one Hessian
@@ -381,7 +401,7 @@ Labels go into the PFT `extra_train_path` slot (energy/force/stress loss) alongs
   sanity checks (SCF, C3 symmetry of the GSFE, two-shell Fourier fit → rigid-shift K_shear, breathing minimum with D3) and the
   join with the nequix model landscape (`nequix/phonon_comparisons/registry_landscape/README.md`, DFT pilot section).
   `scripts/registry_gap_scan_labels.py --pilot --version <v>` → tracked `nequix_datasets/<v>/<bilayer>.extxyz` labels (then
-  `nequix/explicit_dispersion/build_registry_scan_dataset.py`). `scripts/registry_gap_scan_gamma_probe.py` (1×1-cell grid-tight
+  `nequix/explicit_dispersion/build_registry_scan_dataset.py`, removed 2026-12-06 with the v6 pilot). `scripts/registry_gap_scan_gamma_probe.py` (removed 2026-12-06, git history; 1×1-cell grid-tight
   Γ phonon, IVDW=12, amplitudes 0.01/0.03 Å, run dirs `<bilayer>/gamma_probe/`) recomputes the Γ interlayer modes of a bilayer
   exactly (Γ needs no supercell). **2026-10-29 result:** the probe (0.766/0.601/0.741/0.586 THz shear on the 4 pilots, amplitude-
   independent) and the scan's rigid-shift curvature (0.743/0.601/0.751/0.595, after fixing a factor-2 bug in the analyzer's
@@ -400,6 +420,8 @@ constants (MoS2_3R 1×1 Γ shear 1.335 THz vs 0.752 with LREAL=.FALSE. vs 0.766 
 468 statics submitted 2026-11-02 (jobs 3286954–3287421). Acceptance criteria and the promotion plan (cellrelax pattern:
 archive, swap into `FINAL_RESULTS_HEALTHY`/`FINAL_RESULTS`, rebuild bare-subtract, retrain) are in `scripts/lrealf_redo/README.md`.
 Additive only: new files + host-local `common/staticpoint_templates_lrealf/`; no existing script edited.
+**Closed 2026-12-06:** promoted into `FINAL_RESULTS_HEALTHY`/`FINAL_RESULTS` (2026-11-29) and retrained on (v7); `FINAL_RESULTS_LREALF/`
+and `scripts/lrealf_redo/` removed (git history; README + verification.csv in `backups/lrealf_redo/`).
 
 **Lattice thermal conductivity (`thermal_conductivity/`, started 2026-11-03)** — phono3py κ of (twisted) bilayers from
 Nequix FC2 + FC3, for a κ(θ) "magic angle" search. Separate from the DFT pipeline: it only reads `twisted/structures/`,

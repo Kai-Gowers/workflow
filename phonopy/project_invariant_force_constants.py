@@ -31,7 +31,7 @@ phonopy/write_phonon_dos.py afterwards if the cell has one.
 
 Run from the nequix uv env (needs phonopy >= 2.x dense smallest-vectors format + scipy):
     cd ~/twist/nequix && uv run python ../workflow/phonopy/project_invariant_force_constants.py \
-        ../workflow/FINAL_RESULTS_TWISTED_GRIDTIGHT/MoS2_twist_m1_near0 [more dirs] [--dry-run]
+        ../workflow/FINAL_RESULTS_TWISTED/MoS2_twist_m1_near0 [more dirs] [--dry-run]
 Validated 2026-10-24 on the 20 hiphive-refit FINAL_RESULTS_BARE_PBE_SUBTRACT cells (clears 14/20 raw ZA dips with less
 collateral change than hiphive) and on the 4 grid-tight twisted cells; see twist/logs/2026-10-24.md.
 """

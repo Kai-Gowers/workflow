@@ -6,7 +6,7 @@ Write the PBE+D3 energy / force / stress labels of a twisted cell into its track
   FINAL_RESULTS_TWISTED/<name>/equilibrium.extxyz     the relaxed moire cell (energy, forces, stress of the relaxation run)
 
 FINAL_RESULTS_TWISTED/ only carries phonopy files (FORCE_SETS has forces but no energies / stresses); the labels
-live in the gitignored run dirs (phonopy_bilayer_examples_twisted/<name>_staticpoint/disp-*/vasprun.xml and
+live in the gitignored run dirs (phonopy_bilayer_examples_twisted_gridtight/<name>_staticpoint/disp-*/vasprun.xml and
 bilayer_examples_twisted/<name>/OUTCAR). Run this on the host that computed the cell, BEFORE committing
 FINAL_RESULTS_TWISTED/<name>/, so git carries the labels too (~1 MB per 42-atom cell, ~10 MB for a 444-displacement
 m3 cell). twisted/export_share_bundle.py prefers these files and falls back to the run dirs when they are absent.
@@ -39,7 +39,8 @@ from export_shareable_dataset import to_ase  # noqa: E402
 SOURCE = ROOT / "FINAL_RESULTS_TWISTED"
 STRUCTURES = ROOT / "twisted" / "structures"
 RELAX = ROOT / "bilayer_examples_twisted"
-STATIC = ROOT / "phonopy_bilayer_examples_twisted"   # overridden by --static-root (e.g. the twisted_gridtight run dirs)
+STATIC = ROOT / "phonopy_bilayer_examples_twisted_gridtight"   # grid-tight run dirs (all promoted refs); override with --static-root
+# (the production-INCAR run dirs phonopy_bilayer_examples_twisted/ were archived 2026-12-06 to backups/twisted_prodincar_statics_2026-12-06/)
 FUNCTIONAL = "PBE+D3(BJ)"
 
 
@@ -116,7 +117,7 @@ def main() -> None:
     ap.add_argument("names", nargs="*", help="cell names (default: every dir in FINAL_RESULTS_TWISTED)")
     ap.add_argument("--force", action="store_true", help="overwrite existing extxyz files")
     ap.add_argument("--static-root", default=None, help="staticpoint run-dir root to read vasprun.xml from "
-                    "(default phonopy_bilayer_examples_twisted; use phonopy_bilayer_examples_twisted_gridtight for grid-tight cells)")
+                    "(default phonopy_bilayer_examples_twisted_gridtight)")
     args = ap.parse_args()
     if args.static_root:
         global STATIC
