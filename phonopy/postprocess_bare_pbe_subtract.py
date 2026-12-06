@@ -204,8 +204,8 @@ phonopy would give for PBE-only forces on a structure that *is* a PBE minimum in
 
     F_bare(disp) = F_ref(disp) - [ F_D3(disp) - F_D3(eq) ]
 
-The structures were **not** re-relaxed with bare PBE (that is the separate `TWIST_VARIANT=bare_pbe` DFT campaign,
-`FINAL_RESULTS_BARE_PBE/`). The residual bare-PBE force -F_D3(eq) (0.10-0.17 eV/A, mostly interlayer / chalcogen z)
+The structures were **not** re-relaxed with bare PBE (that was the separate `TWIST_VARIANT=bare_pbe` DFT campaign,
+retired 2026-10-06; its `FINAL_RESULTS_BARE_PBE/` is archived in `workflow/backups/bare_pbe/`). The residual bare-PBE force -F_D3(eq) (0.10-0.17 eV/A, mostly interlayer / chalcogen z)
 is recorded per material and the stress placeholder is unchanged from the reference.
 
 **Pipeline per material** (`<material>/`):
@@ -228,7 +228,17 @@ hiphive step (`rmse_pbed3_ref_vs_plain_pbed3_THz` shows how large that step was)
 Lowest band-path frequency after post-processing: {worst['min_freq_final_THz']:+.4f} THz ({worst['material']}).
 See `summary.csv` for every material.
 """
-    (OUT_ROOT / "README.md").write_text(txt)
+    # Keep any hand-written addendum (a "## ... hand-written addendum" section and everything after it) when the
+    # auto-generated part is rebuilt, e.g. by --summary-only.
+    readme = OUT_ROOT / "README.md"
+    if readme.exists():
+        old = readme.read_text()
+        k = old.find("hand-written addendum")
+        if k >= 0:
+            start = old.rfind("\n## ", 0, k)
+            if start >= 0:
+                txt = txt.rstrip("\n") + "\n" + old[start:]
+    readme.write_text(txt)
 
 
 def main() -> None:

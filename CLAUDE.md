@@ -27,8 +27,10 @@ host-local under `common/*_templates/` (gitignored).
 **Monolayer relaxation:**
 ```bash
 cd relaxation/monolayer
-python3 new_monolayer_relax.py                              # Interactive single job
-python3 generate_monolayer_poscar.py MoS2 --structure      # Generate POSCAR only
+python3 create_monolayer_example.py -n MoS2                 # one example dir for a named material
+python3 submit_monolayer_job.py MoS2                        # submit it
+python3 new_monolayer_relax.py                              # create + submit a RANDOM material from the list
+python3 generate_monolayer_poscar.py -o <dir>               # POSCAR_<material> for every listed material (no submit)
 ```
 
 **Bilayer relaxation:**
@@ -56,7 +58,7 @@ python3 phonopy/postprocess_results.py --monolayer MoS2_staticpoint
 **Batch management:**
 ```bash
 python3 scripts/batch_management/create_batches.py --require-p63mmc --summary
-python3 scripts/batch_management/submit_batch.py 1         # Submit batch 1
+python3 scripts/batch_management/submit_batch.py --monolayer 1   # or --bilayer N; --list shows batches
 python3 scripts/batch_management/report_symmetry_eligibility.py
 ```
 
@@ -102,6 +104,8 @@ kind belongs here in `workflow/`, not in `nequix/`.
 **Twisted bilayers (model-only phonon inputs for Nequix):**
 ```bash
 python3 twisted/build_twisted_bilayer.py            # MoS2, (m, m+1) series m=1..5, near0 + near60 -> twisted/structures/
+python3 twisted/build_twisted_bilayer.py --m 6 7 --family near0 --out <scratch>   # writes summary.csv for ONLY these m:
+                                                    # build into a scratch dir, then copy the cell dirs + append rows
 python3 twisted/build_twisted_bilayer.py --m 2 --family near0 --png
 ```
 Builds commensurate twisted homobilayers from the existing 1x1 generators (`get_monolayer_coords` +
@@ -114,9 +118,11 @@ Consumed by `nequix/scripts/eval_twisted_phonons.py`. `twisted/structures/` is t
 
 **Cleanup:**
 ```bash
-python3 scripts/maintenance/cleanup_all.py                 # Remove all generated dirs
 python3 scripts/maintenance/list_jobs.py                   # Show tracked SLURM jobs
 ```
+`scripts/maintenance/cleanup_all.py` is destructive: it `scancel`s EVERY job of the user (nequix GPU jobs too) and deletes
+`monolayer_examples/` + `bilayer_examples/`; `--include-phonopy` also deletes the phonopy run dirs and `FINAL_RESULTS/`.
+Never run it without the user asking; `--dry-run` first.
 
 ## Architecture
 
@@ -125,9 +131,12 @@ python3 scripts/maintenance/list_jobs.py                   # Show tracked SLURM 
 - **`common/`** — shared library used by all other modules
 - **`relaxation/`** — VASP input generation and job submission (monolayer + bilayer subdirs)
 - **`phonopy/`** — phonopy displacement setup, job submission, and post-processing
-- **`scripts/`** — batch management and maintenance utilities
-- **`data/`** — JSON data files (caches, job registry, batch assignments)
-- **`FINAL_RESULTS/`** — final band structures and force constants per material
+- **`twisted/`** — moiré-cell builders, twisted DFT inputs, labels, share bundle
+- **`scripts/`** — batch management, maintenance, dataset exporters, registry/slide scans
+- **`thermal_conductivity/`** — MLIP + phono3py κ (own README)
+- **`data/`** — JSON data files (caches, job registry, batch assignments, lattice overrides)
+- **`FINAL_RESULTS*/`** — final band structures and force constants per material (the five current folders are listed
+  under "Keep the `workflow/` top level clean" below)
 
 ### Key Source Files
 
@@ -173,7 +182,7 @@ Keep the top level of `workflow/` to the core folders:
 - inputs: `data/`, `template_structures/`
 - results: `FINAL_RESULTS*/`, `nequix_datasets/`
 - the standard `*_examples*/` run directories above
-- `backups/`
+- `backups/` (gitignored, so host-local: an archive cited in this file may exist only on the host that made it, NERSC or Andromeda)
 
 Do not create new top-level folders for anything else:
 - superseded or archived runs and one-off previews go in `backups/<campaign>/` (gitignored)
@@ -197,9 +206,10 @@ Removed 2026-12-06 (all in git history ≤ the cleanup commit; run dirs moved, n
 `FINAL_RESULTS_TWISTED/`; the 3 unpromoted MoTe2 m1–m3 → `backups/twisted_gridtight_unpromoted_mote2/`), the bare-PBE route
 (`FINAL_RESULTS_BARE_PBE/` + `*_examples_bare_pbe/` → `backups/bare_pbe/`), the production-INCAR twisted statics
 (`phonopy_bilayer_examples_twisted/` → `backups/twisted_prodincar_statics_2026-12-06/`), and one-off campaign scripts
-(`cellrelax/`, `common/isif4_lattice_extract.py`, `common/fixed_a_scan.py`, `scripts/setup_graphene_dz_scan.py`,
-`scripts/registry_gap_scan_gamma_probe.py`, `twisted/build_gridtight_statics.py`, `twisted/build_m2_dim221_statics.py`,
-`twisted/sliding_scan.py`). Scripts in backups resolve `WORKFLOW_ROOT` from their own location: move them back first.
+(`cellrelax/`, `scripts/setup_graphene_dz_scan.py`, `scripts/registry_gap_scan_gamma_probe.py`,
+`twisted/build_m2_dim221_statics.py`, `twisted/sliding_scan.py`). `common/isif4_lattice_extract.py`, `common/fixed_a_scan.py`
+(lattice protocol) and `twisted/build_gridtight_statics.py` (twisted DFT route) were restored the same day because the
+documented workflows use them. Scripts in backups resolve `WORKFLOW_ROOT` from their own location: move them back first.
 
 ### VASP Templates
 
@@ -214,7 +224,8 @@ Perlmutter defaults (`vasp/6.6.1-cpu`, account `m5370`, queue `regular`,
 
 ### Material List
 
-`common/materials_list.txt` is the master list of 16 materials. Bilayer combinations are generated from all valid pairs using `generate_bilayer_combinations.py`.
+`common/materials_list.txt` is the master list of 13 materials (graphene, BN, MoS2, MoSe2, MoTe2, WS2, WSe2, WTe2, TiS2,
+silicene, germanene, GaSe, InSe). Bilayer combinations are generated from all valid pairs using `generate_bilayer_combinations.py`.
 
 ## Run variants (`TWIST_VARIANT`) and the bare-PBE campaign
 
@@ -255,7 +266,7 @@ those instead of `WORKFLOW_ROOT / "monolayer_examples"`.
 - Commands are the usual ones with the variable exported, e.g.
   `TWIST_VARIANT=bare_pbe python3 scripts/batch_management/submit_batch.py --monolayer 5`, then
   `phonopy/submit_batch.py --monolayer --batch 5`, `phonopy/postprocess_batch.py --monolayer --batch 5`
-  (→ `FINAL_RESULTS_BARE_PBE/`), then bilayer batches 8–11. Commit `FINAL_RESULTS_BARE_PBE/` like `FINAL_RESULTS/`.
+  (→ `FINAL_RESULTS_BARE_PBE/`), then bilayer batches 8–11. (Retired; the folder is archived in `backups/bare_pbe/`.)
 - **2026-10-06: the bare-PBE relaxation route below is retired.** Bare-PBE forces are going back to the subtraction
   method (PBE+D3 forces minus the additive D3 term, at the PBE+D3 geometries). The scripts and run outputs of the
   route (gap/slide/a-scan, ISIF=4, intralayer, tight phonopy, ADDGRID test) are archived untracked in
@@ -303,8 +314,8 @@ scripts, nothing existing changed:
   `hiphive_fit.json`, `bare_vs_pbed3.json` (incl. a plain-vs-plain column = pure D3 effect, separate from hiphive-method
   mismatch); `summary.csv` + `README.md` at the top level (`--summary-only` rebuilds them). Commit the directory like
   `FINAL_RESULTS/`.
-- Label any number from it "bare-PBE curvature at the PBE+D3 geometry". `FINAL_RESULTS_BARE_PBE/` (6 monolayers +
-  batch 8's 11 MoS2_* bilayers, retired route) is the only true-bare-PBE-minimum data; comparing the two per material
+- Label any number from it "bare-PBE curvature at the PBE+D3 geometry". `backups/bare_pbe/FINAL_RESULTS_BARE_PBE/` (6 monolayers +
+  batch 8's 11 MoS2_* bilayers, retired route, archived 2026-12-06) is the only true-bare-PBE-minimum data; comparing the two per material
   isolates the geometry-relaxation effect. Note the retired protocol's finding that hiphive truncation damages
   interlayer modes at the bare-PBE gap (~4.3 Å); the subtraction set sits at the PBE+D3 gap, where the refits were benign.
 
@@ -367,7 +378,10 @@ template was changed; the default dry-run was verified byte-identical before/aft
   grid-tight + invariance-projected cells (labels rebuilt from the `_twisted_gridtight` run dirs via `write_labels_extxyz.py
   --static-root phonopy_bilayer_examples_twisted_gridtight`, DOS regenerated); the production-INCAR versions are archived in
   `backups/twisted_prodincar_final_results_2026-10-24/` (and git history ≤ ad4fe9b). Do the same for every further cell once its
-  grid-tight statics are postprocessed and projected. Coworker bundle: `share/twisted_phonon_dataset_v3` (exporter default).
+  grid-tight statics are postprocessed and projected. Flow for a new cell: `twisted/build_gridtight_statics.py` →
+  `postprocess_results.py` with `TWIST_VARIANT=twisted_gridtight` (writes the staging dir `FINAL_RESULTS_TWISTED_GRIDTIGHT/<name>/`,
+  recreated on demand; the old tracked copy was removed 2026-12-06) → projection → `write_labels_extxyz.py` → copy the cell into
+  `FINAL_RESULTS_TWISTED/` and commit it there. Coworker bundle: `share/twisted_phonon_dataset_v3` (exporter default).
 - **Labels in git (added 2026-10-13):** `twisted/write_labels_extxyz.py <name>` writes `FINAL_RESULTS_TWISTED/<name>/
   {displacements,equilibrium}.extxyz` (PBE+D3 energy/forces/stress of every displaced supercell and of the relaxed cell, read
   from the run dirs and cross-checked against FORCE_SETS / POSCAR). Run it on the computing host BEFORE committing a cell, since
@@ -399,7 +413,7 @@ Labels go into the PFT `extra_train_path` slot (energy/force/stress loss) alongs
 
 - **2026-10-28 pilot done (212/212).** `scripts/registry_gap_scan_analyze.py --pilot --model-csv … --gamma-csv … --out <dir>` =
   sanity checks (SCF, C3 symmetry of the GSFE, two-shell Fourier fit → rigid-shift K_shear, breathing minimum with D3) and the
-  join with the nequix model landscape (`nequix/phonon_comparisons/registry_landscape/README.md`, DFT pilot section).
+  join with the nequix model landscape (`nequix/phonon_comparisons/registry_landscape/`, removed 2026-12-06 with the v6 models; git history ≤ nequix 868a219).
   `scripts/registry_gap_scan_labels.py --pilot --version <v>` → tracked `nequix_datasets/<v>/<bilayer>.extxyz` labels (then
   `nequix/explicit_dispersion/build_registry_scan_dataset.py`, removed 2026-12-06 with the v6 pilot). `scripts/registry_gap_scan_gamma_probe.py` (removed 2026-12-06, git history; 1×1-cell grid-tight
   Γ phonon, IVDW=12, amplitudes 0.01/0.03 Å, run dirs `<bilayer>/gamma_probe/`) recomputes the Γ interlayer modes of a bilayer

@@ -9,7 +9,8 @@ dichalcogenides built from MoS2, MoSe2, MoTe2, WS2, WSe2 and WTe2:
 | homobilayers | 12 | each MX2 in 2H and 3R stacking |
 | heterobilayers | 30 | all 15 MX2/M'X'2 pairs in 2H and 3R stacking |
 
-All 48 have no imaginary modes along Γ–K–M–Γ in DFT (see `min_freq_THz` in `materials.csv`).
+All 48 have no negative frequencies in the shipped dispersions (see `min_freq_THz` in `materials.csv`), checked densely near Γ,
+not only along Γ–K–M–Γ.
 No train/validation/test split is imposed; `materials.csv` has `kind`, `stacking` and `layers`
 columns so you can define your own (e.g. hold out a stacking, a compound or a chalcogen).
 
@@ -40,26 +41,31 @@ convention: `2H` = second layer rotated 180° (AA'), `3R` = translated, same ori
 - **Code**: VASP 6.5.1, PAW PBE potentials `Mo_sv`, `W_sv`, `S`, `Se`, `Te`; phonopy 4.1.0.
 - **Functional**: PBE + Grimme D3 with Becke-Johnson damping (`IVDW = 12`), spin-unpolarized.
 - **Numerics**: `ENCUT = 520` eV, `PREC = Accurate`, `EDIFF = 1e-6`, Gaussian smearing
-  `ISMEAR = 0`, `SIGMA = 0.05`, `LREAL = Auto`, `ALGO = Normal`. No DFT+U, no SOC.
+  `ISMEAR = 0`, `SIGMA = 0.05`, `ALGO = Normal`. No DFT+U, no SOC. `LREAL = Auto` for relaxations and for the
+  monolayer statics; the 42 bilayer statics were recomputed with `LREAL = .FALSE.` (2026-11; `LREAL = Auto` inflated
+  the interlayer force constants, e.g. MoS2 3R Γ shear 1.34 → 0.75 THz), with `EDIFF = 1e-8` for 6 of them.
 - **Relaxation**: atomic positions only (`ISIF = 2`), fixed in-plane lattice constant and 20 Å
   cell height, `EDIFFG = -1e-7` eV/Å, Γ-centered 21×21×1 k-mesh. Bilayers start from the two
-  relaxed monolayers at the stated stacking; their in-plane lattice constant is the mismatch-
-  weighted average used in the workflow (all pairs are < 5 % mismatch). A few cells were
-  additionally cell-relaxed in-plane (`ISIF = 4`) when the first dispersion showed a Γ-point
-  acoustic dip from residual strain; the shipped POSCAR is always the geometry the phonons
-  were computed on.
+  relaxed monolayers at the stated stacking with the mean of the two monolayer lattice constants;
+  cells left with a large residual in-plane stress (incl. the ~12 %-mismatch Te/S pairs) were
+  refined in-plane with `ISIF = 4` and re-relaxed at the refined lattice constant. The shipped
+  POSCAR is always the geometry the phonons were computed on.
 - **Phonons**: finite displacements of 0.01 Å in a 4×4×1 supercell by default, enlarged to
   5×5×1 or 6×6×1 where the smaller cell left a residual near-Γ artifact (per-material size in
   `materials.csv`), Γ-centered 7×7×1 k-mesh for the supercell statics, `fc_symmetry = .TRUE.`
   (translational + permutation symmetrization). Frequencies are in THz (phonopy VASP units).
 - **Force-constant provenance**: `force_constants_source` in `materials.csv` is `phonopy` when
   `FORCE_CONSTANTS` is a plain symmetrized phonopy fit of `FORCE_SETS` (reproduced to < 0.01 THz
-  by `phonopy.load(..., force_sets_filename=...)` + `symmetrize_force_constants()`). It is `hiphive-corrected` when the
-  plain fit showed a small spurious negative acoustic branch at or very near Γ caused by the
-  numerical violation of the rotational sum rules in a 2D slab (not a real instability), and
-  the shipped `FORCE_CONSTANTS`/`band.yaml` were regenerated with hiphive enforcing the
-  translational and rotational sum rules. `FORCE_SETS` are always the untouched DFT forces,
-  so you can always refit yourself.
+  by `phonopy.load(..., force_sets_filename=...)` + `symmetrize_force_constants()`). Otherwise the
+  label is `hiphive-corrected`, which covers both corrections we apply when the plain fit shows a
+  small spurious negative acoustic (ZA) branch near Γ caused by the numerical violation of the
+  rotational sum rules in a 2D slab (not a real instability):
+  - **invariance projection** (most bilayers): a minimal, cutoff-free change of the force constants
+    that enforces the translational, Born–Huang rotational and Huang invariances exactly, with the
+    Γ interlayer shear/breathing modes kept at their raw DFT values;
+  - **hiphive** (used where projection does not remove the dip, mainly tellurides): a refit with
+    the sum rules enforced, which shifts the Γ interlayer modes by a few hundredths of a THz.
+  `FORCE_SETS` are always the untouched DFT forces, so you can always refit yourself.
 
 The dispersion q-path is Γ (0,0,0) → K (1/3,1/3,0) → M (1/2,0,0) → Γ in reduced coordinates
 of **phonopy's standardized 120° primitive cell**, 51 points per segment. phonopy applies the

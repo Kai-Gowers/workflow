@@ -11,8 +11,8 @@ phonopy would give for PBE-only forces on a structure that *is* a PBE minimum in
 
     F_bare(disp) = F_ref(disp) - [ F_D3(disp) - F_D3(eq) ]
 
-The structures were **not** re-relaxed with bare PBE (that is the separate `TWIST_VARIANT=bare_pbe` DFT campaign,
-`FINAL_RESULTS_BARE_PBE/`). The residual bare-PBE force -F_D3(eq) (0.10-0.17 eV/A, mostly interlayer / chalcogen z)
+The structures were **not** re-relaxed with bare PBE (that was the separate `TWIST_VARIANT=bare_pbe` DFT campaign,
+retired 2026-10-06; its `FINAL_RESULTS_BARE_PBE/` is archived in `workflow/backups/bare_pbe/`). The residual bare-PBE force -F_D3(eq) (0.10-0.17 eV/A, mostly interlayer / chalcogen z)
 is recorded per material and the stress placeholder is unchanged from the reference.
 
 **Pipeline per material** (`<material>/`):
@@ -41,7 +41,7 @@ The auto-generated text above predates this rebuild and only knows "plain" or "h
 superseded as follows (the 6 monolayers are unchanged):
 
 - **Source.** Stage 1 was re-run on the promoted LREAL=.FALSE. references in `FINAL_RESULTS_HEALTHY` (lrealf campaign,
-  `workflow/scripts/lrealf_redo/README.md`). Geometries are unchanged, so D3 values are unchanged in kind. The old
+  campaign README archived in `workflow/backups/lrealf_redo/lrealf_redo/README.md` and git history). Geometries are unchanged, so D3 values are unchanged in kind. The old
   entries are in `backups/pre_lrealf_bare_subtract_2026-11-30/` (and git history).
 - **No-dip rule (user, 2026-11-19 / 2026-11-30): no negative frequency anywhere**, checked densely (near-Γ 12 directions ×
   400 points out to |q| = 0.08 + 192×192 mesh, threshold −1e-4 THz). The 40×40 mesh and band path used by stage 2 miss shallow

@@ -1,9 +1,9 @@
 # Bilayer equilibrium + negative-frequency protocol (handoff)
 
-Distilled from batches 1–7 and the bare-PBE campaign. Everything below is run from
-`workflow/`. For the bare-PBE campaign prepend `TWIST_VARIANT=bare_pbe` to every
-command (dirs become `bilayer_examples_bare_pbe/`, `FINAL_RESULTS_BARE_PBE/`, and the
-host-local `common/*_templates_bare_pbe/` must exist with the `IVDW = 12` line removed).
+Distilled from batches 1–7, the bare-PBE campaign and the 2026-11 LREAL=.FALSE. redo of the 42 Mo/W TMD bilayers.
+Everything below is run from `workflow/` for the PBE+D3 production setup. (The bare-PBE relaxation campaign that
+ran these steps with `TWIST_VARIANT=bare_pbe` was retired on 2026-10-06; its results and run dirs are in
+`backups/bare_pbe/`.)
 
 ## 0. Normal relaxation first
 
@@ -42,7 +42,7 @@ grep "external pressure" bilayer_examples/<mat>/OUTCAR | tail -1
 | |P| at end of ISIF=2 | Action |
 |---|---|
 | ≳ 5 kB (typically 10–20 kB) | Residual strain is real. Do the ISIF=4 protocol (§2) **before** spending phonon jobs. |
-| ≲ 3 kB | ISIF=4 is a no-op (shifts `a` by ~0.03%). Skip it, go to phonons (§5); if a small dip appears use hiphive (§6). |
+| ≲ 3 kB | ISIF=4 is a no-op (shifts `a` by ~0.03%). Skip it, go to phonons (§5); if a small dip appears correct the FCs (§6). |
 | in between | Either; historically went to phonons first and only did ISIF=4 if a dip appeared. |
 
 Historical calibration: every bilayer with 5–20 kB that showed a Γ or near-Γ acoustic dip
@@ -93,10 +93,9 @@ example-dir name, with a `note` recording old `a`, old stress, new `a`, new stre
 `generate_bilayer_poscar.py` reads this file first for both homo- and heterobilayers, so any
 future rebuild of that bilayer picks it up. Commit the JSON.
 
-**Bare-PBE caveat:** this file is shared by the PBE+D3 default and the bare-PBE variant (it is
-deliberately not variant-aware). A bare-PBE `a` written here would change the D3 build of the
-same bilayer. For bare-PBE, either do the in-place rescale in §4 without writing the override,
-or agree on a variant-specific override file first. Do not silently change the shared file.
+**Variants:** with `TWIST_VARIANT=<v>` exported, the builder reads only
+`data/bilayer_lattice_overrides_<v>.json` (never this file), because PBE+D3-fitted `a` values are wrong for other
+functionals (bare PBE was left with +15–17 kB). Keep variant-specific `a` values in the variant file.
 
 ## 4. Re-relax ISIF=2 at the refined `a`
 
@@ -127,25 +126,43 @@ Gotcha when regenerating a staticpoint dir at a new supercell size on top of an 
 delete only `FORCE_CONSTANTS`, `band.yaml`, `phonopy.yaml`, `band.pdf`, never
 `phonopy_disp.yaml`/`POSCAR-*`, and pass the matching `--dim` to postprocess.
 
-Verification is band path **plus** a dense mesh. Any manual mesh check must be Γ-centred
-with an odd grid (e.g. `MP = 21 21 1`, `GAMMA_CENTER = .TRUE.`); an even grid without
-GAMMA_CENTER never samples Γ and gave a false "stable". If `band.pdf` shows a near-Γ dip
-that a mesh calls clean, refine the mesh (24→96) or scan q-points along that direction.
-Stable threshold used throughout: min frequency ≥ −0.10 THz, and ideally ≈ 0.
+Verification is band path **plus** a dense check. Any manual mesh must be Γ-centred with an odd grid (e.g.
+`MP = 21 21 1`, `GAMMA_CENTER = .TRUE.`); an even grid without GAMMA_CENTER never samples Γ and gave a false
+"stable". Even a 96×96 mesh misses shallow ZA dips closer to Γ than its first grid point, so also scan q along
+several directions out of Γ (e.g. 12 directions × 400 points out to |q| = 0.08 Å⁻¹) and use a fine mesh (192×192).
 
-## 6. Small residual dip after §2–5: hiphive rotational sum rule
+Acceptance rule (since 2026-11-19 / 2026-11-30): **no negative frequency anywhere** (dense minimum ≥ −1e-4 THz).
+The older "min ≥ −0.10 THz" threshold, still used by `scripts/check_phonon_stability.py`, is only a coarse
+first pass.
 
-Free (reuses the existing `disp-*/vasprun.xml`), needs `hiphive` importable in the shell that
-runs it:
+## 6. Small residual dip after §2–5: force-constant correction
+
+A shallow near-Γ ZA dip is the FCs violating the rotational sum rules (finite supercell + force noise), not a real
+instability. Neither fix needs new DFT.
+
+**First choice: invariance projection** (no cutoff; translational + Born–Huang rotational + Huang invariance; the
+rigid-layer Γ block and the 3 lowest optical Γ modes are pinned, so shear/breathing stay exactly at the raw values).
+Run from the nequix uv env:
+
+```bash
+cd ../nequix && uv run python ../workflow/phonopy/project_invariant_force_constants.py ../workflow/FINAL_RESULTS/<mat>
+```
+
+It keeps the raw result in `<mat>/plain_phonopy/`, writes `invariance_projection.json`, and is idempotent.
+
+**If projection deepens the dip** (seen for tellurides): hiphive, which needs `hiphive` importable and reuses the
+existing `disp-*/vasprun.xml`:
 
 ```bash
 python3 phonopy/hiphive_fit_force_constants.py --bilayer <mat>_staticpoint     # fit-based, stronger; λ sweep 1e-3..1e2
 python3 phonopy/hiphive_fix_force_constants.py --bilayer <mat>_staticpoint     # quick post-processing variant, weaker
 ```
 
-Both back up the old FORCE_CONSTANTS/band files, write corrected ones, copy to
-`FINAL_RESULTS*/<mat>/`, and print a dense-mesh scan. Reconstruction error should stay
-< 1–2% (else raise `--cutoff`).
+Both back up the old FORCE_CONSTANTS/band files, write corrected ones, copy to `FINAL_RESULTS*/<mat>/`, and print a
+dense-mesh scan. Reconstruction error should stay < 1–2 % (else raise `--cutoff`); the cutoff must stay below half the
+supercell length (≈ 7 Å for 4×4×1). Pick the dip-free cutoff that best preserves the raw Γ shear and breathing:
+hiphive shifts them (14 bare-subtract tellurides, 2026-11-30: shear +0.030, breathing −0.061 THz on average). Never hiphive twisted
+cells: the cutoff truncates the interlayer block.
 
 Reading the result: dip → 0.0000 THz with no plateau across λ = numerical artifact, promote.
 Dip plateaus at a nonzero value even at λ ~ 100–1000 = genuine instability (or a wrong
@@ -155,12 +172,13 @@ stress.
 ## 7. Promote
 
 Copy the material's `FINAL_RESULTS*/<mat>/` into `FINAL_RESULTS_HEALTHY/` (hand-curated),
-commit results + override JSON + a daily-log entry.
+commit results + override JSON + a daily-log entry. Training data built from it goes into a new
+`nequix_datasets/` version (never overwrite an existing one).
 
 ## Order of levers, summarised
 
 1. interlayer-gap check → dz override if trapped
 2. residual stress ≳ 5 kB → ISIF=4 `a` refinement → persist → re-relax ISIF=2
 3. phonons at 4x4x1 (5x5x1 if a dip survives and looks finite-size)
-4. small residual dip → hiphive fit; plateau = genuine
+4. small residual dip → invariance projection, else hiphive fit; plateau across λ = genuine
 5. large dip with small stress → not a lattice problem; don't ISIF=4 it

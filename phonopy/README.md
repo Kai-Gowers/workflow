@@ -1,313 +1,113 @@
-# Phonopy Workflow
+# phonopy/
 
-This module contains workflows for phonon calculations using phonopy.
+Finite-displacement phonons for relaxed monolayers and bilayers: staticpoint prep, displacement jobs,
+post-processing into `FINAL_RESULTS/`, and the force-constant (FC) corrections applied afterwards.
 
-## Structure
+## Files
 
-```
-phonopy/
-├── prepare_and_submit.py         # Master script: prepare + setup + submit (all-in-one)
-├── postprocess_results.py         # Post-process completed calculations: build FORCE_SETS, generate phonon bands
-├── monolayer/                    # Monolayer phonopy scripts
-│   ├── prepare_staticpoint.py    # Prepare static-point calculation directories
-│   └── setup_displacements.py    # Set up and submit displacement calculations
-│
-└── bilayer/                      # Bilayer phonopy scripts
-    ├── prepare_staticpoint.py    # Prepare static-point calculation directories
-    └── setup_displacements.py    # Set up and submit displacement calculations
-```
+| File | Role |
+|---|---|
+| `prepare_and_submit.py` | all-in-one: staticpoint prep + displacements + `disp-XXX/` setup + `sbatch` for one or all examples |
+| `submit_batch.py` | the same for every entry of `data/batches/<kind>_batch_<N>.json` |
+| `monolayer/`, `bilayer/` `prepare_staticpoint.py` | step 1 only (thin wrappers around `common/prepare_staticpoint_impl.py`) |
+| `monolayer/`, `bilayer/` `setup_displacements.py` | step 2 only (wrappers around `common/setup_displacements_impl.py`) |
+| `postprocess_results.py` | `FORCE_SETS` → phonopy → `FINAL_RESULTS/<name>/` |
+| `postprocess_batch.py` | `postprocess_results` for every entry of a batch |
+| `poscar_utils.py` | POSCAR read/write, species regrouping for phonopy |
+| `project_invariant_force_constants.py` | cutoff-free invariance projection of FCs (ASR + Born–Huang rotational + Huang); first-choice near-Γ dip fix |
+| `hiphive_fit_force_constants.py` | hiphive constraint fit from the raw `disp-*/vasprun.xml`, λ sweep (stronger) |
+| `hiphive_fix_force_constants.py` | hiphive sum-rule enforcement on the existing FCs (quick, weaker) |
+| `write_phonon_dos.py` | `total_dos.dat` from stored `phonopy.yaml` + `FORCE_CONSTANTS` |
+| `regenerate_band_structures.py` | re-draw `band.yaml`/`band.pdf` from stored FCs along the corrected Γ–K–M–Γ path |
+| `subtract_d3_force_sets.py`, `postprocess_bare_pbe_subtract.py` | bare-PBE-by-D3-subtraction pipeline → `FINAL_RESULTS_BARE_PBE_SUBTRACT/` (see its README) |
+
+All scripts honour `TWIST_VARIANT` (dirs become `phonopy_*_examples_<v>/`, `FINAL_RESULTS_<v>/`; templates
+`common/staticpoint_templates_<v>/`).
+
 ## Workflow
 
-The phonopy workflow operates on relaxed structures from the relaxation workflow:
+1. **Prepare staticpoint** (`phonopy_<kind>_examples/<name>_staticpoint/`):
+   - `POSCAR` ← the relaxed `CONTCAR` of `<kind>_examples/<name>/` (bilayers: atoms regrouped by species for phonopy)
+   - `POTCAR` copied from the relaxation; `KPOINTS` from `common/staticpoint_templates/` (Γ 7×7×1), falling back to the
+     relaxation's; `INCAR` from the static template with the SYSTEM line set; `bat` from the template
+   - displacements: `phonopy-init --dim <dim> -d -c POSCAR` (`phonopy` if `phonopy-init` is missing) →
+     `POSCAR-001…`, `SPOSCAR`, `phonopy_disp.yaml`
+2. **Set up displacements**: for each `POSCAR-XXX`, a `disp-XXX/` with POSCAR, INCAR, KPOINTS, POTCAR, bat, then
+   `sbatch bat` (recorded in `data/job_registry.json`), unless `--no-submit`.
+3. **Post-process** (after every `disp-*/vasprun.xml` exists):
+   - `phonopy-init --vasp -f disp-*/vasprun.xml` → `FORCE_SETS`
+   - writes `band.conf` (`DIM` from `--dim`, `ATOM_NAME` from POSCAR, `BAND = 0 0 0  0.3333 0.3333 0  0.5 0 0  0 0 0`,
+     labels Γ K M Γ), then `phonopy -p -s --writefc --config band.conf` → `band.pdf`, `band.yaml`, `FORCE_CONSTANTS`,
+     `phonopy.yaml`
+   - copies `band.pdf`, `band.yaml`, `phonopy.yaml`, `FORCE_SETS`, `POSCAR`, `FORCE_CONSTANTS` to `FINAL_RESULTS/<name>/`
 
-1. **Prepare Static-Point**: Convert relaxed CONTCAR to static-point calculation directories
-   - Input: CONTCAR files from `monolayer_examples/` or `bilayer_examples/`
-   - Output: Static-point calculation directories in `phonopy_monolayer_examples/` or `phonopy_bilayer_examples/`
-   - Creates clean directories with: POSCAR (from CONTCAR), POTCAR, KPOINTS, INCAR (static-point template), bat
-   - **Automatically generates phonopy displacements** using `phonopy --dim="3 3 1" -d -c POSCAR`
-   - Creates displaced structures (POSCAR-001, POSCAR-002, etc.) and phonopy_disp.yaml
+**Supercell**: default `--dim "4 4 1"` everywhere. Use `"5 5 1"` / `"6 6 1"` when a near-Γ artifact looks finite-size,
+and pass the **same** `--dim` to post-processing. Twisted cells use the `phonopy_dim.txt` written by
+`twisted/prepare_dft_inputs.py`.
 
-2. **Setup Displacements**: Set up and submit VASP calculations for each displaced structure
-   - Input: Static-point directories with POSCAR-001, POSCAR-002, etc.
-   - For each POSCAR-XXX, creates a `disp-XXX/` subdirectory
-   - Copies POSCAR-XXX → disp-XXX/POSCAR
-   - Copies INCAR, KPOINTS, POTCAR, bat to each disp-XXX folder
-   - Optionally submits jobs using `sbatch bat` for each displacement
+**Band path**: Γ–K–M–Γ in phonopy's standardized 120° primitive cell (`PRIMITIVE_AXES = AUTO`), where
+K = (1/3, 1/3, 0). Files made before 2026-09-17 used (2/3, 1/3, 0), which mislabels K; they were regenerated with
+`regenerate_band_structures.py`.
 
-3. **Post-Process Results**: After all displacement calculations complete, collect forces and generate phonon dispersion
-   - Input: Completed displacement calculations (vasprun.xml files in disp-*/ folders)
-   - Builds FORCE_SETS from all vasprun.xml files
-   - Generates band.conf configuration file
-   - Runs phonopy to compute phonon dispersion (band.pdf, band.yaml, FORCE_CONSTANTS)
-   - Copies final results to FINAL_RESULTS/<material_name>/
-
-## Quick Start: All-in-One Script
-
-The easiest way to run the full workflow is using the master script `prepare_and_submit.py`:
+## Commands
 
 ```bash
 cd phonopy
-
-# Process a single monolayer (prepare + setup + submit)
-python3 prepare_and_submit.py --monolayer MoS2
-
-# Process a single bilayer
-python3 prepare_and_submit.py --bilayer MoS2_TaTe2_3R
-
-# Process all monolayers
-python3 prepare_and_submit.py --monolayer --all
-
-# Process all bilayers
-python3 prepare_and_submit.py --bilayer --all
-
-# Process both monolayers and bilayers
-python3 prepare_and_submit.py --monolayer --bilayer --all
-
-# Set up only (don't submit jobs)
-python3 prepare_and_submit.py --monolayer MoS2 --no-submit
-
-# Custom supercell dimensions
-python3 prepare_and_submit.py --monolayer MoS2 --dim "4 4 1"
-
-# Dry run
-python3 prepare_and_submit.py --monolayer MoS2 --dry-run
-```
-
-This script automatically:
-1. Prepares the static-point directory from the relaxed CONTCAR
-2. Generates phonopy displacements
-3. Sets up displacement folders (disp-001, disp-002, etc.)
-4. Submits jobs for each displacement
-
-## Batch symmetry filter (hexagonal P6₃/mmc)
-
-Relaxation and phonopy batch submission use [`data/batches/`](../data/batches/) (one JSON file per batch), which is built only from materials with **hexagonal** crystal system and space group **P6₃/mmc** (Materials Project metadata). Phosphorene and several TMDs without an MP P6₃/mmc entry are excluded.
-
-Regenerate the manifest and batches after changing [`common/materials_list.txt`](../common/materials_list.txt):
-
-```bash
-# Report eligibility and write data/symmetry_eligible_materials.json
-python3 scripts/batch_management/report_symmetry_eligibility.py
-
-# Regenerate bilayer list and data/batches/
-python3 relaxation/bilayer/generate_bilayer_combinations.py --require-p63mmc
-python3 scripts/batch_management/create_batches.py --require-p63mmc --summary
-```
-
-`submit_batch.py` (relaxation and phonopy) skips any batch entry not listed in `symmetry_eligible_materials.json` when that file exists. Use `--no-symmetry-filter` on the batch-creation scripts to include all materials from the master list.
-
-## Step-by-Step Workflow
-
-If you prefer to run each step separately:
-
-## Prepare Static-Point Calculations
-
-Before running phonopy, you need to prepare static-point calculation directories from relaxed structures.
-
-### Monolayer
-
-```bash
-cd phonopy/monolayer
-
-# Prepare a single example (with default 3x3x1 supercell)
-python3 prepare_staticpoint.py MoS2
-
-# Or with full path
-python3 prepare_staticpoint.py ../monolayer_examples/MoS2
-
-# Custom supercell dimensions
-python3 prepare_staticpoint.py MoS2 --dim "4 4 1"
-
-# Prepare all examples
-python3 prepare_staticpoint.py --all
-
-# Skip displacement generation (if needed)
-python3 prepare_staticpoint.py MoS2 --no-displacements
-```
-
-### Bilayer
-
-```bash
-cd phonopy/bilayer
-
-# Prepare a single example (with default 3x3x1 supercell)
-python3 prepare_staticpoint.py MoS2_bilayer_3R
-
-# Or with full path
-python3 prepare_staticpoint.py ../bilayer_examples/MoS2_bilayer_3R
-
-# Custom supercell dimensions
-python3 prepare_staticpoint.py MoS2_bilayer_3R --dim "4 4 1"
-
-# Prepare all examples
-python3 prepare_staticpoint.py --all
-
-# Skip displacement generation (if needed)
-python3 prepare_staticpoint.py MoS2_bilayer_3R --no-displacements
-```
-
-**Note**: The script requires `phonopy` to be installed and available in your PATH. By default, it uses a 3×3×1 supercell for 2D materials.
-
-## Setup and Submit Displacement Calculations
-
-After preparing static-point calculations and generating displacements, set up individual VASP calculations for each displacement.
-
-### Monolayer
-
-```bash
-cd phonopy/monolayer
-
-# Set up and submit jobs for a specific staticpoint directory
-python3 setup_displacements.py MoS2_staticpoint
-
-# Set up only (don't submit)
-python3 setup_displacements.py MoS2_staticpoint --no-submit
-
-# Dry run
-python3 setup_displacements.py MoS2_staticpoint --dry-run
-
-# Process all staticpoint directories
-python3 setup_displacements.py --all
-```
-
-### Bilayer
-
-```bash
-cd phonopy/bilayer
-
-# Set up and submit jobs for a specific staticpoint directory
-python3 setup_displacements.py MoS2_TaTe2_3R_staticpoint
-
-# Set up only (don't submit)
-python3 setup_displacements.py MoS2_TaTe2_3R_staticpoint --no-submit
-
-# Dry run
-python3 setup_displacements.py MoS2_TaTe2_3R_staticpoint --dry-run
-
-# Process all staticpoint directories
-python3 setup_displacements.py --all
-```
-
-**What it does:**
-- Finds all `POSCAR-001`, `POSCAR-002`, etc. files in the staticpoint directory
-- Creates `disp-001/`, `disp-002/`, etc. subdirectories
-- Copies `POSCAR-XXX` → `disp-XXX/POSCAR`
-- Copies `INCAR`, `KPOINTS`, `POTCAR`, `bat` to each displacement folder
-- Submits jobs using `sbatch bat` for each displacement (unless `--no-submit` is used)
-
-## Post-Process Results
-
-After all displacement calculations complete, collect forces and generate phonon dispersion curves.
-
-### Usage
-
-```bash
-cd phonopy
-
-# Process a single monolayer staticpoint
-python3 postprocess_results.py --monolayer HfSe2_staticpoint
-
-# Process all monolayer staticpoints
+python3 prepare_and_submit.py --monolayer MoS2                       # one monolayer
+python3 prepare_and_submit.py --bilayer MoS2_WS2_3R --dim "5 5 1"    # one bilayer
+python3 prepare_and_submit.py --bilayer --all --no-submit            # all bilayers, set up only
+python3 postprocess_results.py --bilayer MoS2_WS2_3R_staticpoint --dim "5 5 1"
 python3 postprocess_results.py --monolayer --all
 
-# Process a single bilayer staticpoint
-python3 postprocess_results.py --bilayer MoS2_TaTe2_3R_staticpoint
+# batch versions (from workflow/)
+python3 phonopy/submit_batch.py --bilayer --batch 3 [--no-submit] [--dry-run]
+python3 phonopy/postprocess_batch.py --bilayer --batch 3
 
-# Process all bilayer staticpoints
-python3 postprocess_results.py --bilayer --all
+# step by step
+python3 phonopy/bilayer/prepare_staticpoint.py MoS2_WS2_3R --dim "4 4 1" [--no-displacements]
+python3 phonopy/bilayer/setup_displacements.py MoS2_WS2_3R_staticpoint [--no-submit] [--dry-run]
 ```
 
-**What it does:**
-1. Collects all `vasprun.xml` files from `disp-*/` folders in each staticpoint directory
-2. Runs `phonopy --vasp -f disp-001/vasprun.xml disp-002/vasprun.xml ...` to build **FORCE_SETS**
-3. Creates `band.conf` in the staticpoint directory with:
-   - `ATOM_NAME` (auto-detected from POSCAR, e.g., `Mo Te`)
-   - `DIM = 3 3 1`
-   - `BAND = 0 0 0  0.6667 0.3333 0  0.5 0 0  0 0 0`
-   - `BAND_LABELS = Γ K M Γ`
-4. Runs `phonopy -p band.conf --save` to generate:
-   - `band.pdf` (phonon dispersion plot)
-   - `band.yaml` (phonon data in YAML format)
-   - `FORCE_CONSTANTS` (force constant matrix, generated from FORCE_SETS)
-5. Copies `band.pdf`, `band.yaml`, and `FORCE_SETS` into `FINAL_RESULTS/<material_name>/` (e.g., `FINAL_RESULTS/HfSe2/`)
+Notes:
+- `--dry-run` on `prepare_and_submit.py` / `submit_batch.py` still writes the staticpoint inputs (POSCAR, INCAR, KPOINTS,
+  POTCAR, bat); it skips displacements and submission. Remove the dir afterwards if it was only a test.
+- Regenerating a staticpoint at a new supercell on top of an old run: delete only `FORCE_CONSTANTS`, `band.yaml`,
+  `phonopy.yaml`, `band.pdf`, never `phonopy_disp.yaml` / `POSCAR-*`.
+- Twisted cells: check that the number of `POSCAR-XXX` equals the atom count before submitting (see `CLAUDE.md`).
 
-**Note**: The script requires `phonopy` to be installed and available in your PATH. All displacement calculations must be completed (vasprun.xml files must exist) before running this script.
+## Stability check and FC corrections
 
-## Output Structure
+Acceptance rule: **no negative frequency anywhere**. The band path and a 96×96 mesh miss shallow ZA dips that sit
+closer to Γ than the first grid point, so check densely (near-Γ scans in several directions out to |q| ≈ 0.08 Å⁻¹ plus
+a fine Γ-centred mesh). `scripts/check_phonon_stability.py` only reports band-path minima (−0.10 THz threshold).
 
-After preparing static-point calculations:
+A spurious near-Γ ZA dip comes from the FCs violating the rotational sum rules (finite supercell + force noise). It is
+not a real instability. Fixes, in this order:
 
-```
-phonopy_monolayer_examples/
-└── <material_name>_staticpoint/    # e.g., MoS2_staticpoint
-    ├── POSCAR                       # Copied from CONTCAR
-    ├── POTCAR                       # Copied from original
-    ├── KPOINTS                      # Copied from original
-    ├── INCAR                        # Static-point template (customized)
-    ├── bat                          # Batch script template
-    ├── POSCAR-001                   # Displaced structure 1 (generated by phonopy)
-    ├── POSCAR-002                   # Displaced structure 2 (generated by phonopy)
-    ├── POSCAR-003                   # ... (more displacements)
-    ├── phonopy_disp.yaml            # Displacement information
-    └── ...
+```bash
+# 1. invariance projection (nequix uv env; no cutoff; Γ shear/breathing pinned, optical modes move < 0.002 THz)
+cd ../nequix && uv run python ../workflow/phonopy/project_invariant_force_constants.py ../workflow/FINAL_RESULTS/<name>
 
-phonopy_bilayer_examples/
-└── <bilayer_name>_staticpoint/     # e.g., MoS2_bilayer_3R_staticpoint
-    ├── POSCAR
-    ├── POTCAR
-    ├── KPOINTS
-    ├── INCAR
-    ├── bat
-    ├── POSCAR-001                   # Displaced structures (generated by phonopy)
-    ├── POSCAR-002
-    ├── phonopy_disp.yaml
-    └── ...
+# 2. if projection deepens the dip (seen for tellurides): hiphive fit, λ sweep; cutoff < L/2 of the supercell
+python3 phonopy/hiphive_fit_force_constants.py --bilayer <name>_staticpoint [--cutoff 6.32]
 ```
 
-After running `setup_displacements.py`:
+Projection keeps the raw result in `plain_phonopy/` and writes `invariance_projection.json`; re-running starts from
+`plain_phonopy/`. It cannot fix q⁴ (bending-rigidity) errors and needs supercells ≥ ~14 Å. Do not hiphive twisted
+cells (the cutoff truncates the interlayer block). A dip that survives both, or that plateaus at a nonzero value across
+λ, is treated as a genuine instability. Full protocol: `HANDOFF_lattice_protocol.md` §5–6.
+
+After a projection, rerun `write_phonon_dos.py` for cells that have a `total_dos.dat`.
+
+## Output layout
 
 ```
-phonopy_monolayer_examples/
-└── <material_name>_staticpoint/    # e.g., MoS2_staticpoint
-    ├── POSCAR                       # Original structure
-    ├── POTCAR
-    ├── KPOINTS
-    ├── INCAR
-    ├── bat
-    ├── POSCAR-001                   # Displaced structures
-    ├── POSCAR-002
-    ├── phonopy_disp.yaml
-    ├── disp-001/                    # Displacement calculation 1
-    │   ├── POSCAR                   # Copied from POSCAR-001
-    │   ├── POTCAR                   # Copied from parent
-    │   ├── KPOINTS                  # Copied from parent
-    │   ├── INCAR                    # Copied from parent
-    │   └── bat                      # Copied from parent
-    ├── disp-002/                    # Displacement calculation 2
-    │   ├── POSCAR                   # Copied from POSCAR-002
-    │   ├── POTCAR
-    │   ├── KPOINTS
-    │   ├── INCAR
-    │   └── bat
-    └── ...
+phonopy_bilayer_examples/<name>_staticpoint/
+    POSCAR POTCAR KPOINTS INCAR bat SPOSCAR phonopy_disp.yaml POSCAR-001 …
+    disp-001/{POSCAR,INCAR,KPOINTS,POTCAR,bat, + VASP outputs}  …
+    FORCE_SETS band.conf band.yaml band.pdf FORCE_CONSTANTS phonopy.yaml      (after post-processing)
+
+FINAL_RESULTS/<name>/
+    POSCAR phonopy.yaml FORCE_SETS FORCE_CONSTANTS band.yaml band.pdf
+    [plain_phonopy/ invariance_projection.json]   (after projection)
 ```
-
-Each `disp-XXX/` folder contains a complete VASP calculation setup for that displacement, ready to run and collect forces.
-
-After running `postprocess_results.py`:
-
-```
-FINAL_RESULTS/
-├── HfSe2/                         # Monolayer example
-│   ├── band.pdf                   # Phonon dispersion plot
-│   ├── band.yaml                  # Phonon data (YAML format)
-│   └── FORCE_SETS                 # Force sets (from phonopy --vasp -f)
-├── MoS2_TaTe2_3R/                 # Bilayer example
-│   ├── band.pdf
-│   ├── band.yaml
-│   └── FORCE_SETS
-└── ...
-```
-
-The `band.conf` file is also created in each staticpoint directory for reference.
-

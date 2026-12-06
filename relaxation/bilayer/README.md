@@ -1,107 +1,72 @@
-# Bilayer Relaxation Workflow
+# relaxation/bilayer/
 
-This directory contains scripts for systematically generating and relaxing bilayer structures with both 3R (0-degree) and 2H (180-degree) stacking.
+Builds bilayer structures from relaxed monolayers and sets up / submits their VASP relaxations.
+`scripts/batch_management/submit_batch.py --bilayer N` drives these scripts for a whole batch.
 
-## Structure
+## Files
 
-```
-bilayer_relax/
-├── generate_bilayer_combinations.py  # Generate all bilayer combinations
-├── generate_bilayer_poscar.py         # Generate POSCAR from relaxed monolayers
-├── relaxed_monolayer.py               # Load CONTCAR from monolayer_examples
-├── create_bilayer_example.py          # Create single bilayer example
-├── create_all_bilayers.py             # Create all bilayer examples
-├── submit_bilayer_job.py              # Submit bilayer jobs to cluster
-├── (templates in ../common/relaxation_templates/)  # Shared VASP input templates
-└── bilayer_combinations.txt           # Generated list of all combinations
-```
+| File | Role |
+|---|---|
+| `generate_bilayer_combinations.py` | writes `bilayer_combinations.txt`: every compatible pair × its valid stackings |
+| `generate_bilayer_poscar.py` | builds one bilayer POSCAR (stacking, lattice, gap); also imported by `twisted/` builders |
+| `relaxed_monolayer.py` | loads `monolayer_examples/<mat>/CONTCAR` (POSCAR fallback) |
+| `create_bilayer_example.py` | creates `bilayer_examples/<name>/` (POSCAR, POTCAR, INCAR, KPOINTS, bat) |
+| `create_all_bilayers.py` | runs `create_bilayer_example` for every line of `bilayer_combinations.txt` |
+| `submit_bilayer_job.py` | `sbatch`es existing example dirs (recorded in `data/job_registry.json`) |
+| `bilayer_combinations.txt` | generated list (90 lines incl. header) |
 
-## Relaxed monolayer prerequisite
+Templates come from `common/relaxation_templates/` (host-local).
 
-By default, bilayer POSCARs are built from **relaxed monolayer geometries** in
-`monolayer_examples/<material>/CONTCAR` (POSCAR fallback). Run monolayer relaxation
-first (`relaxation/monolayer/create_monolayer_example.py`).
+## Prerequisite: relaxed monolayers
 
-- **All bilayers (default)**: stack two layers from CONTCAR with 3R/2H rules;
-  shared in-plane `a` from relaxed cells (optional `--anchor` for heterobilayers).
+By default a bilayer is stacked from the two relaxed monolayers in `monolayer_examples/<mat>/CONTCAR`. If a monolayer
+is not relaxed yet, building its bilayers fails. `--use-templates` builds from ideal template coordinates
+(MP / override lattice parameters) instead.
 
-Materials with relaxed CONTCAR in this repo (as of last update): MoS2, MoSe2, MoTe2,
-WS2, WSe2, WTe2, NbS2, NbSe2, TaS2, TaSe2, BN, GaN, graphene. Other combinations
-will fail until the corresponding monolayer is relaxed.
+## Naming and stackings
 
-Use `--use-templates` to build from ideal template coordinates instead (MP/fallback
-lattice parameters).
+Example dirs are named after the bilayer: `<mat>_bilayer_<stacking>` (homobilayer) or `<mat1>_<mat2>_<stacking>`
+(heterobilayer, `mat1` = bottom layer), e.g. `MoS2_bilayer_3R`, `MoS2_WS2_2H`, `MoSe2_GaSe_TM_H`. If the dir already
+exists, `create_bilayer_example.py` appends `_1`, `_2`, … (or pass `-n <dirname>`).
 
-## Workflow
+Valid stackings per pair (`common/structural_families.py`):
 
-### Step 1: Generate Bilayer Combinations
+| Pair | Stackings | Geometry |
+|---|---|---|
+| TMD / TMD | `3R`, `2H` | `3R`: top layer translated by (1/3, 1/3), same orientation; `2H`: top layer rotated 180° |
+| honeycomb / honeycomb, monochalcogenide pairs | `AB`, `BA` | registry shifts (1/3, 1/3) / (2/3, 2/3) |
+| TMD / honeycomb, monochalcogenide / TMD or honeycomb | `TM_H`, `TM_H2` | registry shifts (1/3, 1/3) / (2/3, 2/3) |
 
-First, generate the list of all possible bilayer combinations:
+## Lattice constant, gap and cell
 
-```bash
-python3 generate_bilayer_combinations.py
-```
+- **In-plane `a`**: a per-bilayer entry in `data/bilayer_lattice_overrides.json` wins (ISIF=4 residual-strain
+  corrections, about 50 entries; see `HANDOFF_lattice_protocol.md` §2–3). Otherwise the mean of the two relaxed
+  monolayers, or the `a` of one layer with `--anchor 1|2`. A `TWIST_VARIANT` reads only
+  `data/bilayer_lattice_overrides_<variant>.json`.
+- **Starting interlayer gap** (lowest atom of layer 2 above the highest atom of layer 1): the mean of the two
+  materials' `dz`, where each `dz` is the per-material value in `data/mp_material_overrides.json`, else 3.5 Å.
+- **Cell height**: `c = 20 Å` (`--vacuum` to change).
 
-This creates `bilayer_combinations.txt` with all combinations, each with both 3R and 2H stacking:
-- Homostructures: same material bilayers (e.g., `MoS2_bilayer_3R`, `MoS2_bilayer_2H`)
-- Heterostructures: different material bilayers (e.g., `MoS2_WS2_3R`, `MoS2_WS2_2H`)
-
-### Step 2: Create Bilayer Examples
-
-#### Option A: Create All Bilayers Systematically
-
-```bash
-# Create all bilayer examples
-python3 create_all_bilayers.py
-
-# Create first 10 examples (for testing)
-python3 create_all_bilayers.py --max 10
-```
-
-#### Option B: Create Individual Bilayer Example
+## Usage
 
 ```bash
-# Create specific bilayer
-python3 create_bilayer_example.py MoS2_bilayer_3R
+cd relaxation/bilayer
 
-# Create with specific ID
-python3 create_bilayer_example.py MoS2_WS2_2H --id 5
+python3 generate_bilayer_combinations.py              # compatible pairs (≤ 10 % lattice mismatch), P6₃/mmc materials only
+python3 generate_bilayer_combinations.py --tolerance 0.13 --verbose
+
+python3 create_bilayer_example.py MoS2_WS2_3R         # one example
+python3 create_bilayer_example.py MoS2_MoTe2_2H --anchor 1
+python3 create_all_bilayers.py --max 10               # first 10 lines of bilayer_combinations.txt
+
+python3 submit_bilayer_job.py MoS2_WS2_3R [more names] [--dry-run]
 ```
 
-### Step 3: Submit Jobs
+After the relaxation, check the interlayer gap and the residual stress before phonons:
 
 ```bash
-# Submit single job
-python3 submit_bilayer_job.py 5
-
-# Submit multiple jobs
-python3 submit_bilayer_job.py 5 6 7
-
-# Dry run
-python3 submit_bilayer_job.py 5 --dry-run
+python3 common/interlayer_check.py bilayer_examples/<name>/CONTCAR
+grep "external pressure" bilayer_examples/<name>/OUTCAR | tail -1
 ```
 
-## Output Structure
-
-Bilayer examples are stored in `../bilayer_examples/` with naming:
-- `bilayer_<id>_3R/` - 3R stacking (0-degree twist)
-- `bilayer_<id>_2H/` - 2H stacking (180-degree twist)
-
-Each directory contains:
-- `POSCAR` - Generated bilayer structure
-- `POTCAR` - Pseudopotentials
-- `INCAR` - VASP input (customized with bilayer name)
-- `KPOINTS` - k-point mesh
-- `bat` - Batch submission script
-
-## Stacking Types
-
-- **3R stacking (0-degree)**: Layers are aligned (AA-like stacking)
-- **2H stacking (180-degree)**: Second layer rotated 180 degrees (AB stacking)
-
-## Notes
-
-- All scripts can use functions from `../monolayer/` for shared functionality (e.g., POTCAR generation)
-- Bilayer examples use separate numbering from monolayer examples
-- Each bilayer combination generates 2 examples (one for each stacking type)
-
+Then continue with `HANDOFF_lattice_protocol.md` (§1 onward) and `phonopy/README.md`.

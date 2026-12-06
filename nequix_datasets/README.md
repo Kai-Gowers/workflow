@@ -13,13 +13,23 @@ Each version directory contains:
 
 ## Versions
 
-| Version | Materials | Source | Notes |
+Splits are stored as `<split>/materials.txt` (one name per line after a header line). The nequix models trained on
+v1–v6 were removed from `../nequix` on 2026-12-06 (git history ≤ nequix 868a219); their manifests stay here as the
+record and because the nequix builders default to `v4_tmd_only` lists.
+
+| Version | Materials (train / val / holdout-or-test) | Source | Notes |
 |---|---|---|---|
-| `v1_46materials` | 46 | `FINAL_RESULTS_HEALTHY` | Bilayer batches 1-3 complete; original curated set |
-| `v5_tmd_cellrelax` | 48 (39/3/6 split, same lists as `v4_tmd_only`) | `FINAL_RESULTS_HEALTHY` after the 2026-10-10 cellrelax promotion (16 cells ISIF=4-refined, see `cellrelax/README.md`); bare-PBE targets from `FINAL_RESULTS_BARE_PBE_SUBTRACT` (32) + `FINAL_RESULTS_BARE_PBE_SUBTRACT_CELLRELAX` (16) | Manifests only — the training db is built in nequix (`explicit_dispersion/build_bare_subtract_dataset_cellrelax.py` → `nequix/explicit_dispersion/data/v5_tmd_cellrelax_bare_subtract/`). No PBE+D3 `dataset.aselmdb` was built for v5. |
-| `v7_tmd_lrealf` | 48 (39/3/6 split, same lists as `v5_tmd_cellrelax`) | `FINAL_RESULTS_HEALTHY` after the 2026-11-29 lrealf promotion (42 bilayer references redone with LREAL=.FALSE., EDIFF 1E-8 on 6, dense no-dip FC correction; see `scripts/lrealf_redo/README.md`); bare-PBE targets from the rebuilt `FINAL_RESULTS_BARE_PBE_SUBTRACT` (a17aec5) | Manifests only (= v5 lists); training db built in nequix (`explicit_dispersion/build_bare_subtract_dataset.py --dataset-dir v7_tmd_lrealf` → `nequix/explicit_dispersion/data/v7_tmd_lrealf_bare_subtract/`). Only the 42 bilayer Hessians differ from v5; geometries, stress, forces and energies are unchanged. Named v7 because the v6 model name is taken by the registry-scan pilot. |
-| `v7_tmd_lrealf_all48` | 48 (all in train; no val/holdout) | same as `v7_tmd_lrealf` (train + val + holdout pooled) | Deployment model for the twisted-bilayer predictions (nequix `-pft-v7-tmd-lrealf-all48-omat-baresub-e20`). Rows byte-identical to the v7 split rows. No independent validation; the split `v7_tmd_lrealf` model is the benchmark. |
-| `registry_scan_v1_pilot4` | 4 bilayers × 53 configs (212 frames; not a Hessian set) | `bilayer_examples_registry_scan/` (scripts/registry_gap_scan.py pilot, jobs 3227689–92) | Bare-PBE grid-tight E/F/σ labels of the top-layer-shifted unit cells as tracked `<bilayer>.extxyz` (scripts/registry_gap_scan_labels.py); the PFT `extra_train_path` db is built in nequix (`explicit_dispersion/build_registry_scan_dataset.py` → `nequix/explicit_dispersion/data/registry_scan_v1_pilot4/`, 188 train / 24 val). |
+| `v1_46materials` | 46 | `FINAL_RESULTS_HEALTHY` | Bilayer batches 1–3 complete; original curated set |
+| `v2_73healthy_split` | 47 / 6 / 20 | `FINAL_RESULTS_HEALTHY` (73) | first split; holdout = BN, GaSe/InSe and selected TMD pairings (`holdout_novel_pairing.txt`) |
+| `v2_mote2_holdout` | 36 / 6 / 31 | same 73 | v2 holdout plus the MoTe2-containing materials (`holdout_novel_compound.txt`) |
+| `v2_ti_holdout` | 62 / 5 / 6 | same 73 | holdout = TiS2 and 5 TiS2-containing bilayers |
+| `v3_2h3r` (+ `_seed7`, `_seed123`) | 40 / 10 / 23 | same 73 | test = 3R-stacked bilayers (2H → 3R transfer); seeds = resampled train/val |
+| `v3_2h3r_scaling` | 20 / 30 (`train_50pct`, `train_75pct`) | subsets of `v3_2h3r` train | data-scaling test |
+| `v4_tmd_only` | 39 / 3 / 6 | the 48 Mo/W TMDs (6 monolayers + 42 bilayers) | the TMD-only split; all later versions reuse these lists |
+| `v5_tmd_cellrelax` | 39 / 3 / 6 (= v4 lists) | `FINAL_RESULTS_HEALTHY` after the 2026-10-10 cellrelax promotion (16 cells ISIF=4-refined); bare-PBE targets from `FINAL_RESULTS_BARE_PBE_SUBTRACT` | Manifests only; the training db was built in nequix. No PBE+D3 `dataset.aselmdb` was built for v5. |
+| `v7_tmd_lrealf` | 39 / 3 / 6 (= v5 lists) | `FINAL_RESULTS_HEALTHY` after the 2026-11-29 LREAL=.FALSE. promotion (42 bilayer references redone, EDIFF 1E-8 on 6, dense no-dip FC correction; see `CLAUDE.md`); bare-PBE targets from the rebuilt `FINAL_RESULTS_BARE_PBE_SUBTRACT` (a17aec5) | Manifests only; training db built in nequix (`explicit_dispersion/build_bare_subtract_dataset.py --dataset-dir v7_tmd_lrealf` → `nequix/explicit_dispersion/data/v7_tmd_lrealf_bare_subtract/`). Only the 42 bilayer Hessians differ from v5. Named v7 because v6 was the registry-scan pilot model. Basis of the current nequix models (incl. the production `v7_cotrain_regonly_mae`, which adds the 6×6 registry scan from `bilayer_examples_registry_scan6/`, built directly by `nequix/explicit_dispersion/build_slide_registry_cotrain_dataset.py`). |
+| `v7_tmd_lrealf_all48` | 48 / – / – | same as `v7_tmd_lrealf` (train + val + holdout pooled) | Deployment variant (nequix `-pft-v7-tmd-lrealf-all48-omat-baresub-e20`); no independent validation, the split `v7_tmd_lrealf` model is the benchmark. |
+| `registry_scan_v1_pilot4` | 4 bilayers × 53 configs (212 frames; not a Hessian set) | 4×4 registry × gap pilot (`scripts/registry_gap_scan.py`, jobs 3227689–92) | Bare-PBE grid-tight E/F/σ labels as tracked `<bilayer>.extxyz` (`scripts/registry_gap_scan_labels.py`). Used by the v6 pilot model only; its nequix builder and db were removed 2026-12-06 (git history). Superseded by the 6×6 scan (`scripts/registry_gap_scan6.py`). |
 
 ## Creating a new version
 
