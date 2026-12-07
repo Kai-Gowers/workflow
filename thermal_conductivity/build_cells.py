@@ -74,6 +74,12 @@ def main() -> None:
     ap.add_argument("--no-relax", action="store_true", help="keep the input geometry (run labelled 'diagnostic')")
     ap.add_argument("--fmax", type=float, default=1e-4, help="positions-only relaxation threshold, eV/A")
     ap.add_argument("--max-steps", type=int, default=3000)
+    # mode-following (production twisted recipe, 2026-12-06 tight variant): after the relaxation, if a Gamma mode of the
+    # FC2 supercell is below -follow_threshold, kick along it and re-relax at fmax*follow_fmax_factor, up to max_follow rounds
+    ap.add_argument("--max-follow", type=int, default=5, help="mode-following rounds (0 = plain relaxation, the pre-2026-12 behaviour)")
+    ap.add_argument("--follow-threshold", type=float, default=0.005, help="THz")
+    ap.add_argument("--follow-fmax-factor", type=float, default=0.2)
+    ap.add_argument("--follow-amplitude", type=float, default=0.3, help="A, largest atomic displacement of the kick")
     ap.add_argument("--fc2", choices=["model", "dft"], default="model")
     ap.add_argument("--k2", type=int, default=None, help="FC2 supercell diag(k2,k2,1)")
     ap.add_argument("--k3", type=int, default=None, help="FC3 supercell diag(k3,k3,1)")
@@ -170,6 +176,8 @@ def main() -> None:
         params = {
             "run_id": run_id, "tag": tag, "model": str(mpath) if mpath.exists() else model, "model_is_path": mpath.exists(),
             "d3": d3, "relax": not args.no_relax, "fmax": args.fmax, "max_steps": args.max_steps,
+            "max_follow": args.max_follow, "follow_threshold": args.follow_threshold,
+            "follow_fmax_factor": args.follow_fmax_factor, "follow_amplitude": args.follow_amplitude,
             "fc2": args.fc2, "k2": int(k2), "k3": int(k3), "amplitude": args.amplitude,
             "cutoff_pair_distance": args.cutoff if args.cutoff > 0 else None,
             "mesh": [int(mesh), int(mesh), 1], "dq_invA": float(b / mesh), "temperatures": args.temperatures,

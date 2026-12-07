@@ -54,7 +54,7 @@ def cmd_relax(td: Path, params: dict) -> None:
     from ase.io import read, write
 
     sys.path.insert(0, str(NEQUIX_ROOT / "scripts"))
-    from eval_twisted_phonons import relax_positions
+    from eval_twisted_phonons import displace_along_mode, phonopy_bands, relax_positions
 
     atoms = read(td.parent / "input" / "POSCAR", format="vasp")
     calc = make_calc(params)
@@ -63,6 +63,29 @@ def cmd_relax(td: Path, params: dict) -> None:
         relaxed, info = relax_positions(atoms, calc, fmax=params["fmax"], max_steps=params["max_steps"])
         if not info["converged"]:
             print(f"WARNING: relaxation not converged in {params['max_steps']} steps (fmax {info['fmax_final']:.2e})")
+        # mode-following (same logic as nequix/scripts/eval_twisted_phonons.evaluate_structure): Gamma modes of the
+        # FC2 supercell after the ASR; kick along the softest imaginary one and re-relax with a tighter fmax
+        max_follow = int(params.get("max_follow", 0))
+        follow = []
+        if max_follow > 0:
+            thr = params["follow_threshold"]
+            n_follow = 0
+            while True:
+                g_after, softest = phonopy_bands(relaxed, calc, params["k2"])[4:7:2]
+                follow.append({"round": n_follow, "gamma_lowest_THz": [float(x) for x in g_after[:6]],
+                               "n_below_threshold": int((g_after < -thr).sum())})
+                if (g_after < -thr).sum() == 0 or n_follow >= max_follow:
+                    break
+                n_follow += 1
+                print(f"follow round {n_follow}: softest Gamma {g_after[0]:.4f} THz; kick {params['follow_amplitude']} A")
+                start = displace_along_mode(relaxed, softest, params["follow_amplitude"])
+                relaxed, info = relax_positions(start, calc, fmax=params["fmax"] * params["follow_fmax_factor"],
+                                                max_steps=params["max_steps"])
+                if not info["converged"]:
+                    print(f"WARNING: follow-round relaxation not converged (fmax {info['fmax_final']:.2e})")
+            info["n_follow_rounds"] = n_follow
+            info["follow"] = follow
+            print(f"mode-following: {n_follow} round(s); lowest Gamma {follow[-1]['gamma_lowest_THz'][:4]} THz")
     else:
         relaxed, info = atoms.copy(), {"note": "no relaxation (diagnostic run)"}
     relaxed.calc = calc

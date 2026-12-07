@@ -26,7 +26,8 @@ SOURCES = {
     "healthy": WORKFLOW_ROOT / "FINAL_RESULTS_HEALTHY",
 }
 
-DEFAULT_MODEL = "checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx"  # relative to nequix/
+# production twisted model since 2026-12-06 (v7_cotrain_regonly_mae); the earlier v5 default was deleted in the 2026-12-06 cleanup
+DEFAULT_MODEL = "checkpoints/nequix-healthy-2d-pft-v7-tmd-lrealf-cotrain-registry-only-maeextra-omat-baresub-e20.nqx"  # relative to nequix/
 METALS = ("Mo", "W")
 EV_A3_TO_GPA = 160.21766208
 

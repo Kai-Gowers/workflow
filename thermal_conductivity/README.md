@@ -45,7 +45,7 @@ Imported, unchanged:
 
 | stages | env | why |
 |---|---|---|
-| 0, 2, 4 (`build_cells`, `make_fc3_disps`, `run_kappa`, `checks`, `summarize`) | workflow conda env with **phono3py 4.1.0** (pip, matches phonopy 4.1.0 there; installed 2026-11-03, nothing else changed) | phono3py |
+| 0, 2, 4 (`build_cells`, `make_fc3_disps`, `run_kappa`, `checks`, `summarize`) | workflow conda env with phono3py matching its phonopy: Andromeda **4.1.0** (2026-11-03); NERSC `phonon-env` **4.4.0** (pip `--no-deps`, 2026-12-07; phonopy 4.4.0 there) | phono3py |
 | 1, 3 (`model_forces relax/forces/fdcheck`) | nequix uv env, GPU | the model |
 
 Data moves between the two only through files in `runs/`. Nothing changes in nequix's pyproject or lock.
@@ -76,6 +76,7 @@ python3 thermal_conductivity/build_cells.py --source dft MoS2_twist_m1_near0
 python3 thermal_conductivity/make_fc3_disps.py --from-input runs/MoS2_twist_m1_near0__dft/<tag>   # cost estimate only
 
 # run (one GPU job per cell; skips finished stages, so a resubmit resumes)
+# NERSC Perlmutter: use sbatch/kappa_pipeline_perlmutter.sbatch (same args; wraps the Andromeda body)
 mkdir -p thermal_conductivity/runs/logs
 sbatch --job-name=kappa-MoS2_twist_m1_near0 thermal_conductivity/sbatch/kappa_pipeline.sbatch \
        thermal_conductivity/runs/MoS2_twist_m1_near0__dft/<tag>
@@ -92,8 +93,8 @@ python3 thermal_conductivity/summarize.py --tag <tag> --T 300
 
 | knob | default | note |
 |---|---|---|
-| model | `checkpoints/nequix-healthy-2d-pft-v5-tmd-cellrelax-omat-baresub-e20.nqx` (deployed) | `--d3 auto`: on for baresub models, refused for others (`nequix-omat-1` has dispersion in its targets) |
-| relaxation | positions only, fmax 1e-4 eV/Å, cell fixed | `--no-relax` → `diagnostic` |
+| model | `checkpoints/nequix-healthy-2d-pft-v7-tmd-lrealf-cotrain-registry-only-maeextra-omat-baresub-e20.nqx` (production twisted model `v7_cotrain_regonly_mae`, since 2026-12-07; the v5 default was deleted 2026-12-06) | `--d3 auto`: on for baresub models, refused for others (`nequix-omat-1` has dispersion in its targets) |
+| relaxation | positions only, fmax 1e-4 eV/Å, cell fixed, then mode-following: Γ of the FC2 supercell below −0.005 THz → kick 0.3 Å along the softest mode, re-relax at fmax 2e-5, ≤ 5 rounds (production twisted recipe, 2026-12-06) | `--no-relax` → `diagnostic`; `--max-follow 0` = the pre-2026-12 plain relaxation |
 | FC2 supercell `k2` | `twist.json` `phonopy_k_recommended`, else ceil(25 Å/a) capped at 900 atoms; DFT dim for `--fc2 dft` | |
 | FC3 supercell `k3` | ceil(12 Å/a) | convergence knob |
 | FC3 amplitude / pair cutoff | 0.03 Å / 6 Å | `cutoff_pair_distance` chooses which displaced **pairs** are computed. It is not a cutoff on triplet distance. 6 Å is a starting value only. |
