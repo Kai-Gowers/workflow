@@ -442,6 +442,6 @@ Nequix FC2 + FC3, for a κ(θ) "magic angle" search. Separate from the DFT pipel
 `FINAL_RESULTS_TWISTED/` and `FINAL_RESULTS_HEALTHY/`, writes only inside `thermal_conductivity/`, and edits no existing script
 (imports `phonopy/project_invariant_force_constants.py` and nequix's `NequixD3Calculator` / `relax_positions`). Two envs staged
 through files: workflow conda env (phono3py 4.1.0, pip-installed 2026-11-03 to match phonopy 4.1.0) and the nequix uv env on a
-GPU. Protocol, status levels (invalid / diagnostic / ran < converged < validated), units (primary = sheet conductance κ·h, nW/K)
+GPU (NERSC: `phonon-env` with phono3py 4.4.0, Perlmutter wrapper `sbatch/kappa_pipeline_perlmutter.sbatch`; default model v7_cotrain_regonly_mae + mode-following since 2026-12-07). Protocol, status levels (invalid / diagnostic / ran < converged < validated), units (primary = sheet conductance κ·h, nW/K)
 and physics limitations are in `thermal_conductivity/README.md`. No κ(θ) claim before the MLIP's FC3 is validated against DFT.
 
