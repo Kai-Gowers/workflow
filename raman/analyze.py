@@ -44,7 +44,7 @@ def load_dft_ref(spec: str):
             "meta": {"ref_dir": str(d), "supercell": ph.supercell_matrix.diagonal().tolist()}}
 
 
-def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
+def analyze(d: dict, symprec: float, deg_tol: float, max_plane_spread: float = 0.5) -> dict:
     to_thz, to_cm = rc.units()
     fc_asr, asr_info = rc.asr_symmetrize(d["fc"])
     gm_asr = rc.gamma_modes(fc_asr, d["masses"], deg_tol)
@@ -83,7 +83,7 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
             new_sets.append({"modes": None, "freqs_thz": [float(gm.freqs_thz[i]) for i in take], "label": None,
                              "components": {lab: comp[lab]}, "split_from": comp})
     gm.groups, ir["sets"] = new_groups, new_sets
-    dec = rc.decompose(d["symbols"], d["positions"], d["cell"])
+    dec = rc.decompose(d["symbols"], d["positions"], d["cell"], max_plane_spread)
     rows = rc.character(gm, dec)
     groups = []
     mixed = []
@@ -138,12 +138,14 @@ def main():
     ap.add_argument("--degeneracy-tol", type=float, default=1e-6,
                     help="THz, applied after the space-group average (exact degeneracies are then ~1e-10 THz; "
                          "1e-3 merged accidental near-degeneracies of different irreps in the folded spectrum)")
+    ap.add_argument("--max-plane-spread", type=float, default=0.5,
+                    help="A, largest z spread of a metal plane accepted by the layer split (corrugated cells, e.g. m11)")
     args = ap.parse_args()
     items = [load_model_run(Path(r) if Path(r).is_absolute() else (Path.cwd() / r if (Path.cwd() / r).exists()
                                                                     else rc.RAMAN_ROOT / r)) for r in args.runs]
     items += [load_dft_ref(s) for s in args.dft]
     for d in items:
-        res = analyze(d, args.symprec, args.degeneracy_tol)
+        res = analyze(d, args.symprec, args.degeneracy_tol, args.max_plane_spread)
         out = write(res)
         low = [g for g in res["groups"] if g["freq_thz"] < 2.5 and g["acoustic"] < 0.5]
         print(f"{res['id']}: {res['pointgroup']} ({res['spacegroup']}), sym shift {res['max_freq_shift_sym_thz']:.2e} THz"

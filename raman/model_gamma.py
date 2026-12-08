@@ -61,12 +61,22 @@ def phonopy_masses(symbols) -> np.ndarray:
     return np.asarray(PhonopyAtoms(symbols=list(symbols), cell=np.eye(3) * 10, scaled_positions=np.zeros((len(symbols), 3))).masses)
 
 
-def gamma_check(atoms, calc, masses):
+BLOCKED_HESSIAN_ABOVE_ATOMS = 3500   # linearize keeps the whole linearization (~13 GB / 1000 atoms): m13 (3282) fit
+
+
+def hessian_kwargs(n_atoms: int, requested: str, block: int) -> dict:
+    """auto: the one-shot linearize Hessian (every run through m13) up to BLOCKED_HESSIAN_ABOVE_ATOMS, the
+    blocked jvp-of-grad Hessian above it (same matrix to float32 precision, memory ~ block size; README)."""
+    method = requested if requested != "auto" else ("blocked" if n_atoms > BLOCKED_HESSIAN_ABOVE_ATOMS else "linearize")
+    return {"method": method, "block_size": block}
+
+
+def gamma_check(atoms, calc, masses, hkw=None):
     """Exact Gamma modes of the cell from the model Hessian (ASR-symmetrized). Returns (fc_raw, freqs, evecs,
     acoustic indices)."""
     a = atoms.copy()
     a.pbc = True
-    fc = np.asarray(calc.get_hessian(a), dtype=np.float64)
+    fc = np.asarray(calc.get_hessian(a, **(hkw or {})), dtype=np.float64)
     fcs, _ = rc.asr_symmetrize(fc)
     gm = rc.gamma_modes(fcs, masses)
     ac = np.argsort(np.abs(gm.freqs_thz))[:3]
@@ -120,18 +130,40 @@ def relax_positions_opt(atoms, calc, fmax: float, max_steps: int, optimizer: str
     return atoms, info
 
 
-def relax(atoms, calc, masses, args, log):
+def save_checkpoint(out: Path, relaxed, relax_infos: list, seconds: float):
+    """Geometry after each relaxation stage, written before the (expensive) Gamma Hessian, so a job that dies in the
+    Hessian or in a later follow round can resume with --resume instead of re-relaxing from scratch."""
+    from ase.io import write
+
+    write(out / "relax_checkpoint.vasp", relaxed, format="vasp", direct=True, sort=False)
+    rc.write_json(out / "relax_checkpoint.json", {"relax": relax_infos, "seconds": seconds})
+
+
+def relax(atoms, calc, masses, args, log, out: Path):
     sys.path.insert(0, str(rc.NEQUIX_ROOT / "scripts"))
+    from ase.io import read
     from eval_twisted_phonons import displace_along_mode
 
     t0 = time.time()
     optimizer = choose_optimizer(len(atoms), args.optimizer)
-    log["optimizer"] = optimizer
-    relaxed, info = relax_positions_opt(atoms, calc, fmax=args.fmax, max_steps=args.max_steps, optimizer=optimizer)
-    log["relax"] = [info]
+    hkw = hessian_kwargs(len(atoms), args.hessian, args.hessian_block)
+    log["optimizer"], log["hessian"] = optimizer, hkw
+    ck = out / "relax_checkpoint.json"
+    if args.resume and ck.exists():
+        saved = json.loads(ck.read_text())
+        relaxed = read(out / "relax_checkpoint.vasp", format="vasp")
+        relaxed.pbc = True
+        log["relax"], t_prev = saved["relax"], saved["seconds"]
+        log["resumed_after_stages"] = len(log["relax"])
+        print(f"  resumed from checkpoint after {len(log['relax'])} relaxation stage(s)", flush=True)
+    else:
+        relaxed, info = relax_positions_opt(atoms, calc, fmax=args.fmax, max_steps=args.max_steps,
+                                            optimizer=optimizer)
+        log["relax"], t_prev = [info], 0.0
+        save_checkpoint(out, relaxed, log["relax"], time.time() - t0)
     rounds = []
-    for k in range(args.max_follow + 1):
-        fc, gm, ac = gamma_check(relaxed, calc, masses)
+    for k in range(len(log["relax"]) - 1, args.max_follow + 1):
+        fc, gm, ac = gamma_check(relaxed, calc, masses, hkw)
         opt = np.setdiff1d(np.arange(len(gm.freqs_thz)), ac)
         f_opt = gm.freqs_thz[opt]
         n_bad = int((f_opt < -args.follow_threshold).sum())
@@ -147,11 +179,12 @@ def relax(atoms, calc, masses, args, log):
                                             fmax=args.fmax * args.follow_fmax_factor, max_steps=args.max_steps,
                                             optimizer=optimizer)
         log["relax"].append(info)
+        save_checkpoint(out, relaxed, log["relax"], t_prev + time.time() - t0)
     log["follow"] = rounds
-    log["n_follow_rounds"] = len(rounds) - 1
+    log["n_follow_rounds"] = len(log["relax"]) - 1   # "follow" lists only the rounds of this job after --resume
     log["converged"] = bool(all(r["converged"] for r in log["relax"]))
     log["clean"] = rounds[-1]["n_below_threshold"] == 0
-    log["seconds"] = time.time() - t0
+    log["seconds"] = t_prev + time.time() - t0
     return relaxed, fc
 
 
@@ -183,6 +216,12 @@ def main():
     ap.add_argument("--force", action="store_true", help="recompute even if gamma_fc.npz exists")
     ap.add_argument("--optimizer", choices=["auto", "bfgs", "lbfgs"], default="auto",
                     help=f"auto: BFGS up to {LBFGS_ABOVE_ATOMS} atoms, L-BFGS above")
+    ap.add_argument("--hessian", choices=["auto", "linearize", "blocked"], default="auto",
+                    help=f"auto: linearize up to {BLOCKED_HESSIAN_ABOVE_ATOMS} atoms, blocked above")
+    ap.add_argument("--hessian-block", type=int, default=1,
+                    help="columns per call of the blocked Hessian; each costs ~6 GB per 1000 atoms (m16: 1 -> 35 GB, 5.0 h; 2 -> 64 GB, 3.7 h)")
+    ap.add_argument("--resume", action="store_true",
+                    help="continue from relax_checkpoint.{vasp,json} in the run dir (skips the finished stages)")
     ap.add_argument("--tag-suffix", default="", help="appended to the run dir (method checks; compare.py skips them)")
     args = ap.parse_args()
 
@@ -207,15 +246,16 @@ def main():
         log = {"name": name, "source": args.source, "source_poscar": str(src), "geom": args.geom, "model": str(mpath),
                "model_sha256": msha, "settings": {k: getattr(args, k) for k in
                                                   ("fmax", "max_steps", "max_follow", "follow_threshold",
-                                                   "follow_fmax_factor", "follow_amplitude", "optimizer")}}
+                                                   "follow_fmax_factor", "follow_amplitude", "optimizer", "hessian",
+                                                   "hessian_block")}}
         if args.geom == "relax":
-            relaxed, fc = relax(atoms, calc, masses, args, log)
+            relaxed, fc = relax(atoms, calc, masses, args, log, out)
             print(f"  relaxed: {log['n_follow_rounds']} follow round(s), converged={log['converged']}, "
                   f"clean={log['clean']}, lowest optical {log['follow'][-1]['lowest_optical_thz'][:3]} THz "
                   f"({log['seconds']:.0f} s)", flush=True)
         else:
             relaxed = atoms.copy()
-            fc, _, _ = gamma_check(relaxed, calc, masses)
+            fc, _, _ = gamma_check(relaxed, calc, masses, hessian_kwargs(len(relaxed), args.hessian, args.hessian_block))
         relaxed.calc = calc
         f = relaxed.get_forces()
         log["max_force_final_eVA"] = float(np.linalg.norm(f, axis=1).max())

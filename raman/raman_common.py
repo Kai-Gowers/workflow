@@ -194,9 +194,12 @@ class Decomposition:
     species: tuple          # (metal, chalcogen) of each layer
 
 
-def decompose(symbols, positions, cell) -> Decomposition:
+def decompose(symbols, positions, cell, max_plane_spread: float = 0.5) -> Decomposition:
     """Split a TMD bilayer into layers and sublattices. Requires: the bilayer does not wrap across the c boundary,
-    the two metal planes are flat to < 0.5 A, and each layer is MX2 (n_X = 2 n_M, half of the X on each side)."""
+    the two metal planes are flat to < max_plane_spread (default 0.5 A), and each layer is MX2 (n_X = 2 n_M, half of
+    the X on each side). Corrugated small-angle cells (m11: 0.52 A) need a larger value; the layer split stays
+    unambiguous while the spread is well below the ~6 A interlayer metal distance, and the MX2 count check below
+    catches a wrong assignment."""
     symbols = np.asarray(symbols)
     z = np.asarray(positions, float)[:, 2]
     c = float(np.linalg.norm(np.asarray(cell)[2]))
@@ -213,7 +216,7 @@ def decompose(symbols, positions, cell) -> Decomposition:
     layer = np.full(len(z), -1)
     for L, sel in enumerate((z[is_m] < split, z[is_m] >= split)):
         zz = z[is_m][sel]
-        if zz.max() - zz.min() > 0.5:
+        if zz.max() - zz.min() > max_plane_spread:
             raise ValueError(f"metal plane of layer {L} is not flat ({zz.max() - zz.min():.3f} A)")
         planes.append(float(zz.mean()))
     # every atom -> the nearer metal plane
