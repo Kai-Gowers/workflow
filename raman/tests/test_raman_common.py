@@ -291,3 +291,24 @@ def test_irreps_own_fallback_matches_phonopy(source, name, monkeypatch):
     assert own["source"] == "own" and own["pointgroup"] == ref["pointgroup"]
     assert [s["modes"] for s in own["sets"]] == [s["modes"] for s in ref["sets"]]
     assert [s["components"] for s in own["sets"]] == [s["components"] for s in ref["sets"]]
+
+
+def test_split_by_irreps_recovers_irrep_subspaces():
+    """Mix an A1 mode and an E pair of the D3 m1 cell (as an accidental degeneracy would) by a random rotation; the
+    projection split must return exactly the original A1 and E subspaces."""
+    ph = load_dft("dft", "MoS2_twist_m1_near0")
+    p = ph.primitive
+    ops = rc.space_group_ops(p.symbols, p.positions, p.cell, 1e-3)
+    fc, _ = rc.asr_symmetrize(rc.gamma_fc_from_phonopy(ph))
+    fc, _ = rc.asr_symmetrize(rc.symmetrize_by_ops(fc, ops))
+    ir = rc.irreps(p.symbols, p.positions, p.cell, fc, 1e-3, 1e-6)
+    gm = rc.gamma_modes(fc, np.asarray(p.masses), 1e-6)
+    order = np.argsort(gm.freqs_thz, kind="stable")
+    a1 = next(s for s in ir["sets"] if s["components"] == {"A1": 1} and s["freqs_thz"][0] > 1.0)
+    e = next(s for s in ir["sets"] if s["components"] == {"E": 1} and s["freqs_thz"][0] > 1.0)
+    va, ve = gm.evecs[:, order[a1["modes"]]], gm.evecs[:, order[e["modes"]]]
+    q, _ = np.linalg.qr(np.random.default_rng(0).normal(size=(3, 3)))
+    mixed = np.hstack([va, ve]) @ q
+    parts = dict(rc.split_by_irreps(mixed, ops, "32", {"A1": 1, "E": 1}))
+    assert np.allclose(parts["A1"] @ parts["A1"].T, va @ va.T, atol=1e-8)
+    assert np.allclose(parts["E"] @ parts["E"].T, ve @ ve.T, atol=1e-8)

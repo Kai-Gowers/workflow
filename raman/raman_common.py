@@ -470,6 +470,40 @@ def mode_characters(evecs_set: np.ndarray, ops) -> np.ndarray:
     return np.array(out)
 
 
+def split_by_irreps(evecs_set: np.ndarray, ops, pointgroup: str, components: dict[str, int], tol: float = 1e-6):
+    """Split a set holding several irreps (an accidental degeneracy) into irrep subspaces with the projectors
+    P_G = chi_G(e) / <chi_G, chi_G> * sum_g chi_G(g) D(g) (the normalisation also covers the real 2D E of C3).
+    Returns [(label, vectors (3n, n_G * dim_G))], orthonormal and together spanning the set. Raises if a projector
+    is not idempotent within the set or the ranks do not match the decomposition."""
+    n = evecs_set.shape[0] // 3
+    k = evecs_set.shape[1]
+    dv = []                                      # D(g) applied to every column
+    for R, perm in ops:
+        u = evecs_set.T.reshape(k, n, 3)
+        du = np.empty_like(u)
+        du[:, perm] = u @ R.T
+        dv.append(du.reshape(k, 3 * n).T)
+    keys = [(int(round(np.trace(R))), int(round(np.linalg.det(R)))) for R, _ in ops]
+    out, total = [], 0
+    for lab, mult in components.items():
+        tab = _CLASS_CHARS[pointgroup][lab]
+        chi = np.array([tab[key] for key in keys], float)
+        coef = tab[(3, 1)] / float((chi ** 2).sum())
+        m = coef * sum(c * (evecs_set.T @ d) for c, d in zip(chi, dv))     # (k, k) projector in the set basis
+        m = 0.5 * (m + m.T)
+        w, v = np.linalg.eigh(m)
+        if np.abs(w * (1.0 - w)).max() > tol:
+            raise ValueError(f"projector of {lab} is not idempotent in the set (eigenvalues {np.round(w, 6)})")
+        sel = v[:, w > 0.5]
+        if sel.shape[1] != mult * _DIM[lab]:
+            raise ValueError(f"{lab}: projector rank {sel.shape[1]} != {mult} x {_DIM[lab]}")
+        out.append((lab, evecs_set @ sel))
+        total += sel.shape[1]
+    if total != k:
+        raise ValueError(f"irrep subspaces span {total} of {k} modes")
+    return out
+
+
 def irreps(symbols, positions, cell, fc_gamma: np.ndarray, symprec: float, degeneracy_tol_thz: float,
            masses=None) -> dict:
     """Irreps at Gamma, using the symmetry found at `symprec`. Returns the point group, and per degenerate set its

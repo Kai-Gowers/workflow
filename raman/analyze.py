@@ -62,9 +62,29 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
     # use phonopy's degenerate sets as the groups (one grouping for irreps and character); index order = ascending freq
     order = np.argsort(gm.freqs_thz, kind="stable")
     gm.groups = [[int(order[i]) for i in s["modes"]] for s in ir["sets"]]
+    # an accidental degeneracy (several irreps within deg_tol) is split into its irrep subspaces by projection, so
+    # every group carries one irrep and its weights are not mixed between Raman-active and inactive motion
+    pg = ir["pointgroup"]
+    new_groups, new_sets, n_split = [], [], 0
+    for grp, s in zip(gm.groups, ir["sets"]):
+        comp = s["components"]
+        is_acoustic = abs(float(np.mean(s["freqs_thz"]))) < 1e-3
+        if sum(comp.values()) == 1 or is_acoustic:
+            new_groups.append(grp)
+            new_sets.append(s)
+            continue
+        n_split += 1
+        parts = rc.split_by_irreps(gm.evecs[:, grp], ops, pg, comp)
+        cols = list(grp)
+        for lab, vecs in parts:                                     # one group per irrep (all its copies)
+            take = [cols.pop(0) for _ in range(vecs.shape[1])]
+            gm.evecs[:, take] = vecs
+            new_groups.append(take)
+            new_sets.append({"modes": None, "freqs_thz": [float(gm.freqs_thz[i]) for i in take], "label": None,
+                             "components": {lab: comp[lab]}, "split_from": comp})
+    gm.groups, ir["sets"] = new_groups, new_sets
     dec = rc.decompose(d["symbols"], d["positions"], d["cell"])
     rows = rc.character(gm, dec)
-    pg = ir["pointgroup"]
     groups = []
     mixed = []
     for r, s in zip(rows, ir["sets"]):
@@ -75,12 +95,10 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
         acoustic = r["acoustic"] > 0.99
         if acoustic and abs(f) > 1e-3:
             raise RuntimeError(f"acoustic set at {f:.4f} THz: ASR not effective")
-        # a set holding more than one irrep would mix Raman-active and inactive motion in one row of weights.
-        # After the group average exact degeneracies are ~1e-10 THz, so with a tight tolerance this only happens
-        # through a genuine accidental degeneracy: stop rather than report mixed weights.
-        if not acoustic and sum(comp.values()) > 1:
+        # after the projection split above no set may hold two different irreps (assertion)
+        if not acoustic and len(comp) > 1:
             mixed.append(f"{f * to_cm:.3f} cm-1 {comp}")
-        groups.append({**r, "freq_thz": f, "freq_cm1": f * to_cm, "degeneracy": len(r["modes"]),
+        groups.append({**r, "freq_thz": f, "split_from_accidental": s.get("split_from"), "freq_cm1": f * to_cm, "degeneracy": len(r["modes"]),
                        "irreps": comp, "raman": act, "raman_active": bool(any(act.values())) and not acoustic,
                        "label": rc.dominant_label(r)})
     if mixed:
@@ -94,7 +112,7 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
     return {"id": d["id"], "kind": d["kind"], "meta": d["meta"], "n_atoms": len(d["symbols"]),
             "species": dec.species, "interlayer_metal_dz_A": dec.z_metal[1] - dec.z_metal[0],
             "pointgroup": pg, "spacegroup": ir["spacegroup"], "irreps_source": ir["source"], "symprec": symprec, "n_ops_vs_symprec": sym_ladder,
-            "asr": asr_info, "max_freq_shift_sym_thz": shift, "degeneracy_tol_thz": deg_tol,
+            "n_accidental_sets_split": n_split, "asr": asr_info, "max_freq_shift_sym_thz": shift, "degeneracy_tol_thz": deg_tol,
             "units": {"THz_to_cm1": to_cm, "DefaultToTHz": to_thz}, "groups": groups}
 
 
