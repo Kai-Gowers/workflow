@@ -1,0 +1,68 @@
+# Quan et al., Nat. Mater. 20, 1100 (2021), doi 10.1038/s41563-021-00960-1, Fig. 3a/3c. Experiment: MoS2 twisted bilayers
+# near 0 deg (3R/AB-derived domains), hBN substrate, room temperature, 532 nm, collinear polarization.
+# Digitized 2026-12-07 from the PDF (twist/phononrenormalizationinreconstructedpaper.pdf) rendered at 500 dpi:
+#   fig3a: marker centroids found automatically (colour mask + morphological opening to drop error bars; axis calibrated on
+#          the plot frame, 50 cm-1 at the top edge, 20 at the bottom), uncertainty of the reading ~0.15 cm-1;
+#   fig3c: read by eye on the 500 dpi crop (broken y axis), uncertainty ~0.1 cm-1.
+# The paper's own fit error bars (0.3-1.3 cm-1 in 3a) are larger than the reading error. LB1/LB2/S as labelled in the paper;
+# 'unassigned' = the cyan point that "cannot be uniquely identified as LB or S". S is not observed above 3 deg (intensity).
+theta_deg,mode,freq_cm1,read_unc_cm1,panel
+0.0,S,23.10,0.15,3a
+0.4,S,23.17,0.15,3a
+1.2,S,23.17,0.15,3a
+1.6,S,23.22,0.15,3a
+2.0,S,23.22,0.15,3a
+2.5,S,23.10,0.25,3a
+3.0,S,23.36,0.15,3a
+0.0,LB1,39.67,0.15,3a
+0.4,LB1,39.80,0.15,3a
+1.2,LB1,39.67,0.15,3a
+1.6,LB1,39.65,0.15,3a
+2.0,LB1,39.71,0.15,3a
+2.5,LB1,39.94,0.15,3a
+3.0,LB1,40.07,0.15,3a
+3.3,LB1,40.83,0.20,3a
+3.7,LB1,43.59,0.15,3a
+4.0,LB1,45.24,0.15,3a
+3.3,unassigned,29.15,0.15,3a
+3.7,LB2,30.36,0.15,3a
+4.0,LB2,32.62,0.15,3a
+5.0,LB2,33.94,0.15,3a
+6.0,LB2,35.04,0.15,3a
+10.0,LB2,35.75,0.15,3a
+20.0,LB2,36.53,0.15,3a
+0.0,A1g,407.25,0.1,3c
+0.4,A1g,407.28,0.1,3c
+1.2,A1g,407.27,0.1,3c
+1.6,A1g,407.27,0.1,3c
+2.0,A1g,407.25,0.1,3c
+2.5,A1g,407.25,0.1,3c
+3.0,A1g,407.25,0.1,3c
+3.3,A1g,407.25,0.1,3c
+3.7,A1g,407.22,0.1,3c
+4.0,A1g,407.17,0.1,3c
+5.0,A1g,407.15,0.1,3c
+6.0,A1g,407.10,0.1,3c
+10.0,A1g,407.00,0.1,3c
+20.0,A1g,406.90,0.1,3c
+0.0,E2g,384.70,0.1,3c
+0.4,E2g,384.68,0.1,3c
+1.2,E2g,384.72,0.1,3c
+1.6,E2g,384.68,0.1,3c
+2.0,E2g+,385.15,0.1,3c
+2.5,E2g+,385.50,0.1,3c
+3.0,E2g+,385.50,0.1,3c
+3.3,E2g+,385.35,0.1,3c
+3.7,E2g+,385.55,0.1,3c
+4.0,E2g+,385.65,0.1,3c
+5.0,E2g+,385.75,0.1,3c
+2.0,E2g-,382.70,0.1,3c
+2.5,E2g-,382.30,0.1,3c
+3.0,E2g-,382.72,0.1,3c
+3.3,E2g-,382.77,0.1,3c
+3.7,E2g-,382.97,0.1,3c
+4.0,E2g-,384.00,0.1,3c
+5.0,E2g-,384.22,0.1,3c
+6.0,E2g,385.00,0.1,3c
+10.0,E2g,385.07,0.1,3c
+20.0,E2g,385.15,0.1,3c
