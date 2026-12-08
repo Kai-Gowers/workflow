@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Gamma-mode analysis (frequencies, character, irreps, Raman activity) for model runs and DFT references.
+
+  uv run python ../workflow/raman/analyze.py runs/<run_dir> [...]                 model: raman/runs/<run>/gamma_fc.npz
+  uv run python ../workflow/raman/analyze.py --dft dft:MoS2_twist_m1_near0 healthy:MoS2_bilayer_2H
+
+Steps (identical for model and DFT):
+  1. Phi_G (model: the periodic-cell Hessian; DFT: sqrt(m m) D(Gamma) from the supercell FCs)
+  2. ASR + symmetric (rc.asr_symmetrize); 3. average over the space group found at --symprec (rc.symmetrize_by_ops)
+     -- the change of every frequency from step 2 to step 3 is recorded (max_freq_shift_sym_thz) and must stay small
+  4. eigenmodes; irreps with phonopy + character reduction (cross-checked); 5. character weights per degenerate set.
+Output: raman/results/<id>/{gamma_modes.json, modes.csv}.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raman_common as rc  # noqa: E402
+
+
+def load_model_run(run: Path):
+    z = np.load(run / "gamma_fc.npz")
+    return {"id": run.name, "kind": "model", "symbols": [str(s) for s in z["symbols"]], "positions": z["positions"],
+            "cell": z["cell"], "masses": z["masses"], "fc": z["fc_gamma"], "meta": {"model": str(z["model"]),
+                                                                                    "run_dir": str(run)}}
+
+
+def load_dft_ref(spec: str):
+    import phonopy
+
+    source, name = spec.split(":")
+    d = rc.SOURCES[source] / name
+    ph = phonopy.load(str(d / "phonopy.yaml"), force_constants_filename=str(d / "FORCE_CONSTANTS"),
+                      primitive_matrix="P", symprec=1e-5, log_level=0)
+    p = ph.primitive
+    return {"id": f"{name}__{source}__dft", "kind": "dft", "symbols": list(p.symbols), "positions": p.positions,
+            "cell": p.cell, "masses": np.asarray(p.masses), "fc": rc.gamma_fc_from_phonopy(ph),
+            "meta": {"ref_dir": str(d), "supercell": ph.supercell_matrix.diagonal().tolist()}}
+
+
+def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
+    to_thz, to_cm = rc.units()
+    fc_asr, asr_info = rc.asr_symmetrize(d["fc"])
+    gm_asr = rc.gamma_modes(fc_asr, d["masses"], deg_tol)
+    ops = rc.space_group_ops(d["symbols"], d["positions"], d["cell"], symprec)
+    fc = rc.symmetrize_by_ops(fc_asr, ops)
+    fc, asr2 = rc.asr_symmetrize(fc)          # (group average preserves the ASR; this only removes round-off)
+    gm = rc.gamma_modes(fc, d["masses"], deg_tol)
+    shift = float(np.abs(np.sort(gm.freqs_thz) - np.sort(gm_asr.freqs_thz)).max())
+    ir = rc.irreps(d["symbols"], d["positions"], d["cell"], fc, symprec, deg_tol)
+    # phonopy and rc.gamma_modes diagonalize the same matrix: frequencies must agree mode by mode
+    f_ir = np.array([f for s in ir["sets"] for f in s["freqs_thz"]])
+    idx = np.array([i for s in ir["sets"] for i in s["modes"]])
+    if np.abs(np.sort(f_ir) - np.sort(gm.freqs_thz)).max() > 1e-6 or not np.array_equal(np.sort(idx), np.arange(len(idx))):
+        raise RuntimeError("phonopy irreps frequencies/indices do not match rc.gamma_modes")
+    # use phonopy's degenerate sets as the groups (one grouping for irreps and character); index order = ascending freq
+    order = np.argsort(gm.freqs_thz, kind="stable")
+    gm.groups = [[int(order[i]) for i in s["modes"]] for s in ir["sets"]]
+    dec = rc.decompose(d["symbols"], d["positions"], d["cell"])
+    rows = rc.character(gm, dec)
+    pg = ir["pointgroup"]
+    groups = []
+    for r, s in zip(rows, ir["sets"]):
+        f = float(np.mean(r["freqs_thz"]))
+        comp = s["components"]
+        act = rc.raman_components(pg, comp)
+        groups.append({**r, "freq_thz": f, "freq_cm1": f * to_cm, "degeneracy": len(r["modes"]),
+                       "irreps": comp, "raman": act, "raman_active": bool(any(act.values())),
+                       "label": rc.dominant_label(r)})
+    sym_ladder = {}
+    for sp in (1e-5, 1e-4, 1e-3, 1e-2):
+        try:
+            sym_ladder[str(sp)] = len(rc.space_group_ops(d["symbols"], d["positions"], d["cell"], sp))
+        except ValueError as e:
+            sym_ladder[str(sp)] = f"error: {e}"
+    return {"id": d["id"], "kind": d["kind"], "meta": d["meta"], "n_atoms": len(d["symbols"]),
+            "species": dec.species, "interlayer_metal_dz_A": dec.z_metal[1] - dec.z_metal[0],
+            "pointgroup": pg, "spacegroup": ir["spacegroup"], "symprec": symprec, "n_ops_vs_symprec": sym_ladder,
+            "asr": asr_info, "max_freq_shift_sym_thz": shift, "degeneracy_tol_thz": deg_tol,
+            "units": {"THz_to_cm1": to_cm, "DefaultToTHz": to_thz}, "groups": groups}
+
+
+def write(res: dict) -> Path:
+    out = rc.RESULTS / res["id"]
+    rc.write_json(out / "gamma_modes.json", res)
+    cols = ["freq_thz", "freq_cm1", "degeneracy", "irreps", "raman_active", "label", "acoustic", "shear", "breathing",
+            "E'", "E''", "A1'", "A2''", "folded", "E'+", "E'-", "E''+", "E''-", "A1'+", "A1'-", "A2''+", "A2''-"]
+    with open(out / "modes.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(cols)
+        for g in res["groups"]:
+            w.writerow([("+".join(f"{v}{k}" if v > 1 else k for k, v in g["irreps"].items()) if c == "irreps"
+                         else (f"{g[c]:.6f}" if isinstance(g[c], float) else g[c])) for c in cols])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("runs", nargs="*", help="model run dirs (raman/runs/<run>)")
+    ap.add_argument("--dft", nargs="*", default=[], help="source:name, e.g. dft:MoS2_twist_m1_near0")
+    ap.add_argument("--symprec", type=float, default=1e-3)
+    ap.add_argument("--degeneracy-tol", type=float, default=1e-3, help="THz")
+    args = ap.parse_args()
+    items = [load_model_run(Path(r) if Path(r).is_absolute() else (Path.cwd() / r if (Path.cwd() / r).exists()
+                                                                    else rc.RAMAN_ROOT / r)) for r in args.runs]
+    items += [load_dft_ref(s) for s in args.dft]
+    for d in items:
+        res = analyze(d, args.symprec, args.degeneracy_tol)
+        out = write(res)
+        low = [g for g in res["groups"] if g["freq_thz"] < 2.5 and g["acoustic"] < 0.5]
+        print(f"{res['id']}: {res['pointgroup']} ({res['spacegroup']}), sym shift {res['max_freq_shift_sym_thz']:.2e} THz"
+              f" -> {out.relative_to(rc.RAMAN_ROOT)}")
+        for g in low[:6]:
+            print(f"   {g['freq_cm1']:8.2f} cm-1  x{g['degeneracy']}  {g['irreps']}  Raman={g['raman_active']}  "
+                  f"shear {g['shear']:.2f} breathing {g['breathing']:.2f} folded {g['folded']:.2f}")
+
+
+if __name__ == "__main__":
+    main()
