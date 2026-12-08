@@ -73,12 +73,59 @@ def gamma_check(atoms, calc, masses):
     return fc, gm, ac
 
 
+LBFGS_ABOVE_ATOMS = 1100   # every run up to m7 (1014 atoms) used BFGS; larger cells use L-BFGS (see choose_optimizer)
+
+
+def choose_optimizer(n_atoms: int, requested: str) -> str:
+    """ASE BFGS keeps a dense (3n)^2 Hessian and diagonalizes it every step: fine to ~1000 atoms, hopeless at
+    5000+. L-BFGS (memory 100) must reach the same minimum at the same fmax (checked on m7, README)."""
+    if requested != "auto":
+        return requested
+    return "lbfgs" if n_atoms > LBFGS_ABOVE_ATOMS else "bfgs"
+
+
+def relax_positions_opt(atoms, calc, fmax: float, max_steps: int, optimizer: str):
+    """eval_twisted_phonons.relax_positions (positions only, cell fixed, maxstep 0.1 A) with a choice of optimizer;
+    it is called unchanged for optimizer='bfgs'."""
+    sys.path.insert(0, str(rc.NEQUIX_ROOT / "scripts"))
+    from eval_twisted_phonons import layer_slide, relax_positions, surface_gap
+
+    if optimizer == "bfgs":
+        relaxed, info = relax_positions(atoms, calc, fmax=fmax, max_steps=max_steps)
+        info["optimizer"] = "bfgs"
+        return relaxed, info
+    from ase.optimize import LBFGS
+    from ase.units import GPa
+
+    atoms = atoms.copy()
+    atoms.pbc = True
+    pos0 = atoms.get_positions().copy()
+    z0 = pos0[:, 2].copy()
+    atoms.calc = calc
+    info = {"optimizer": "lbfgs", "rattle_A": 0.0, "fmax0": float(np.linalg.norm(atoms.get_forces(), axis=1).max()),
+            "gap0_A": surface_gap(atoms)}
+    opt = LBFGS(atoms, logfile=None, maxstep=0.1, memory=100)
+    converged = bool(opt.run(fmax=fmax, steps=max_steps))
+    forces = atoms.get_forces()
+    stress = atoms.get_stress(voigt=True)
+    info.update({"steps": int(opt.get_number_of_steps()), "converged": converged,
+                 "fmax_final": float(np.linalg.norm(forces, axis=1).max()),
+                 "stress_inplane_GPa": float(np.mean(stress[:2]) / GPa),
+                 "max_disp_A": float(np.linalg.norm(atoms.get_positions() - pos0, axis=1).max()),
+                 "layer_slide_A": layer_slide(pos0, atoms.get_positions(), z0), "gap_A": surface_gap(atoms),
+                 "energy_per_atom_eV": float(atoms.get_potential_energy() / len(atoms))})
+    atoms.calc = None
+    return atoms, info
+
+
 def relax(atoms, calc, masses, args, log):
     sys.path.insert(0, str(rc.NEQUIX_ROOT / "scripts"))
-    from eval_twisted_phonons import displace_along_mode, relax_positions
+    from eval_twisted_phonons import displace_along_mode
 
     t0 = time.time()
-    relaxed, info = relax_positions(atoms, calc, fmax=args.fmax, max_steps=args.max_steps)
+    opt = choose_optimizer(len(atoms), args.optimizer)
+    log["optimizer"] = opt
+    relaxed, info = relax_positions_opt(atoms, calc, fmax=args.fmax, max_steps=args.max_steps, optimizer=opt)
     log["relax"] = [info]
     rounds = []
     for k in range(args.max_follow + 1):
@@ -94,8 +141,9 @@ def relax(atoms, calc, masses, args, log):
         pattern = gm.evecs[:, soft].reshape(-1, 3) / np.sqrt(masses)[:, None]   # mass-weighted -> displacement
         print(f"  follow round {k + 1}: softest optical {gm.freqs_thz[soft]:.4f} THz, kick {args.follow_amplitude} A",
               flush=True)
-        relaxed, info = relax_positions(displace_along_mode(relaxed, pattern, args.follow_amplitude), calc,
-                                        fmax=args.fmax * args.follow_fmax_factor, max_steps=args.max_steps)
+        relaxed, info = relax_positions_opt(displace_along_mode(relaxed, pattern, args.follow_amplitude), calc,
+                                            fmax=args.fmax * args.follow_fmax_factor, max_steps=args.max_steps,
+                                            optimizer=opt)
         log["relax"].append(info)
     log["follow"] = rounds
     log["n_follow_rounds"] = len(rounds) - 1
@@ -131,6 +179,9 @@ def main():
     ap.add_argument("--follow-amplitude", type=float, default=0.3)
     ap.add_argument("--check-supercell", type=int, default=0, help="also fold the k x k x 1 supercell Hessian (k >= 2)")
     ap.add_argument("--force", action="store_true", help="recompute even if gamma_fc.npz exists")
+    ap.add_argument("--optimizer", choices=["auto", "bfgs", "lbfgs"], default="auto",
+                    help=f"auto: BFGS up to {LBFGS_ABOVE_ATOMS} atoms, L-BFGS above")
+    ap.add_argument("--tag-suffix", default="", help="appended to the run dir (method checks; compare.py skips them)")
     args = ap.parse_args()
 
     from ase.io import read, write
@@ -140,7 +191,8 @@ def main():
     msha = sha256(mpath)
     for name in args.names:
         src = rc.SOURCES[args.source] / name / "POSCAR"
-        out = rc.RUNS / f"{name}__{args.source}__{args.geom}__{model_tag(str(mpath))}"
+        suffix = f"__{args.tag_suffix}" if args.tag_suffix else ""
+        out = rc.RUNS / f"{name}__{args.source}__{args.geom}__{model_tag(str(mpath))}{suffix}"
         if (out / "gamma_fc.npz").exists() and not args.force:
             print(f"== {out.name}: exists, skipping (use --force)")
             continue
@@ -153,7 +205,7 @@ def main():
         log = {"name": name, "source": args.source, "source_poscar": str(src), "geom": args.geom, "model": str(mpath),
                "model_sha256": msha, "settings": {k: getattr(args, k) for k in
                                                   ("fmax", "max_steps", "max_follow", "follow_threshold",
-                                                   "follow_fmax_factor", "follow_amplitude")}}
+                                                   "follow_fmax_factor", "follow_amplitude", "optimizer")}}
         if args.geom == "relax":
             relaxed, fc = relax(atoms, calc, masses, args, log)
             print(f"  relaxed: {log['n_follow_rounds']} follow round(s), converged={log['converged']}, "

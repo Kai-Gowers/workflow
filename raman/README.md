@@ -60,6 +60,12 @@ Read-only on `twisted/structures/`, `FINAL_RESULTS_TWISTED/`, `FINAL_RESULTS_HEA
 Model-side checks (run-time): `--check-supercell k` folds the k×k×1 supercell Hessian to Gamma and compares with the
 direct periodic Hessian; relaxations from the as-built and from the DFT geometry are compared.
 
+## Large cells (m8+, added 2026-12-07)
+`model_gamma.py --optimizer auto` (default) keeps ASE BFGS up to 1100 atoms (every run through m7, unchanged) and uses
+L-BFGS (memory 100, same maxstep 0.1 Å and fmax) above, because BFGS stores and diagonalizes a dense (3n)² matrix each
+step. Equivalence check: m7 re-relaxed with `--optimizer lbfgs --tag-suffix lbfgs` must reproduce the BFGS minimum
+(frequencies, gap); result in the log of 2026-12-07. Suffixed runs are ignored by compare.py.
+
 ## Commands
 
 ```bash
