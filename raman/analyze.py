@@ -46,6 +46,8 @@ def load_dft_ref(spec: str):
 
 def analyze(d: dict, symprec: float, deg_tol: float, max_plane_spread: float = 0.5) -> dict:
     to_thz, to_cm = rc.units()
+    # layer split first: it is cheap and fails fast (m13 lost 109 min to a late decompose error)
+    dec = rc.decompose(d["symbols"], d["positions"], d["cell"], max_plane_spread)
     fc_asr, asr_info = rc.asr_symmetrize(d["fc"])
     gm_asr = rc.gamma_modes(fc_asr, d["masses"], deg_tol)
     ops = rc.space_group_ops(d["symbols"], d["positions"], d["cell"], symprec)
@@ -83,7 +85,6 @@ def analyze(d: dict, symprec: float, deg_tol: float, max_plane_spread: float = 0
             new_sets.append({"modes": None, "freqs_thz": [float(gm.freqs_thz[i]) for i in take], "label": None,
                              "components": {lab: comp[lab]}, "split_from": comp})
     gm.groups, ir["sets"] = new_groups, new_sets
-    dec = rc.decompose(d["symbols"], d["positions"], d["cell"], max_plane_spread)
     rows = rc.character(gm, dec)
     groups = []
     mixed = []

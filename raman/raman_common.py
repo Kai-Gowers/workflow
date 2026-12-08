@@ -194,34 +194,67 @@ class Decomposition:
     species: tuple          # (metal, chalcogen) of each layer
 
 
-def decompose(symbols, positions, cell, max_plane_spread: float = 0.5) -> Decomposition:
-    """Split a TMD bilayer into layers and sublattices. Requires: the bilayer does not wrap across the c boundary,
-    the two metal planes are flat to < max_plane_spread (default 0.5 A), and each layer is MX2 (n_X = 2 n_M, half of
-    the X on each side). Corrugated small-angle cells (m11: 0.52 A) need a larger value; the layer split stays
-    unambiguous while the spread is well below the ~6 A interlayer metal distance, and the MX2 count check below
-    catches a wrong assignment."""
+def decompose(symbols, positions, cell, max_plane_spread: float | None = 0.5, mm_cutoff: float = 4.2,
+              mx_cutoff: float = 3.2, min_vacuum: float = 3.0) -> Decomposition:
+    """Split a TMD bilayer into layers and sublattices by bonding, so it also works for rippled sheets.
+    - the slab must not wrap across the c boundary (a vacuum gap >= min_vacuum must separate it from its image);
+    - layers = the two connected components of the metal graph (M-M < mm_cutoff: ~3.2 A in-layer, >= ~6 A between);
+    - each chalcogen belongs to the layer of its bonded metals (M-X < mx_cutoff), and is Xb/Xt from the sign of z
+      relative to those metals (local plane, so a ripple larger than the M-X height does not mislabel it);
+    - each layer is MX2 (n_Xb = n_Xt = n_M).
+    max_plane_spread (A) is an optional extra guard on the global z spread of each metal plane (None = off);
+    for flat cells the result equals the old z-split assignment."""
+    from ase import Atoms
+    from ase.neighborlist import neighbor_list
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
     symbols = np.asarray(symbols)
-    z = np.asarray(positions, float)[:, 2]
-    c = float(np.linalg.norm(np.asarray(cell)[2]))
-    if z.max() - z.min() > 0.5 * c:
-        raise ValueError(f"atoms span {z.max() - z.min():.2f} A of c = {c:.2f} A: bilayer wraps across the cell?")
+    pos = np.asarray(positions, float)
+    cell = np.asarray(cell, float)
+    z = pos[:, 2]
+    c = float(np.linalg.norm(cell[2]))
+    zf = np.sort(np.mod(z, c))
+    gaps = np.diff(np.concatenate([zf, [zf[0] + c]]))
+    vac = float(gaps.max())
+    if vac < min_vacuum or abs((z.max() - z.min()) - (c - vac)) > 1e-6:
+        raise ValueError(f"atoms span {z.max() - z.min():.2f} A of c = {c:.2f} A (vacuum {vac:.2f} A): "
+                         f"bilayer wraps across the cell?")
     is_m = np.isin(symbols, METALS)
     is_x = np.isin(symbols, CHALCOGENS)
     if not (is_m | is_x).all():
         raise ValueError(f"unexpected species {set(symbols[~(is_m | is_x)])}")
-    zm = np.sort(z[is_m])
-    gap = np.argmax(np.diff(zm))
-    split = 0.5 * (zm[gap] + zm[gap + 1])
-    planes = []
+    pbc = [True, True, False]
+    im = np.where(is_m)[0]
+    i, j = neighbor_list("ij", Atoms(symbols[im].tolist(), positions=pos[im], cell=cell, pbc=pbc), mm_cutoff)
+    ncomp, lab = connected_components(coo_matrix((np.ones(len(i)), (i, j)), shape=(len(im), len(im))),
+                                      directed=False)
+    if ncomp != 2:
+        raise ValueError(f"metal graph (cutoff {mm_cutoff} A) has {ncomp} components, expected 2 layers")
+    if np.mean(z[im][lab == 0]) > np.mean(z[im][lab == 1]):
+        lab = 1 - lab
     layer = np.full(len(z), -1)
-    for L, sel in enumerate((z[is_m] < split, z[is_m] >= split)):
-        zz = z[is_m][sel]
-        if zz.max() - zz.min() > max_plane_spread:
+    layer[im] = lab
+    planes = []
+    for L in (0, 1):
+        zz = z[im][lab == L]
+        if max_plane_spread is not None and zz.max() - zz.min() > max_plane_spread:
             raise ValueError(f"metal plane of layer {L} is not flat ({zz.max() - zz.min():.3f} A)")
         planes.append(float(zz.mean()))
-    # every atom -> the nearer metal plane
-    layer = np.where(np.abs(z - planes[0]) <= np.abs(z - planes[1]), 0, 1)
-    site = np.where(is_m, "M", np.where(z < np.array(planes)[layer], "Xb", "Xt"))
+    i, j, D = neighbor_list("ijD", Atoms(symbols.tolist(), positions=pos, cell=cell, pbc=pbc), mx_cutoff)
+    keep = is_x[i] & is_m[j]
+    i, j, D = i[keep], j[keep], D[keep]
+    site = np.where(is_m, "M", "").astype(object)
+    for x in np.where(is_x)[0]:
+        sel = i == x
+        if not sel.any():
+            raise ValueError(f"chalcogen {x} has no metal within {mx_cutoff} A")
+        Ls = set(layer[j[sel]].tolist())
+        if len(Ls) != 1:
+            raise ValueError(f"chalcogen {x} bonds to metals of both layers")
+        layer[x] = Ls.pop()
+        site[x] = "Xb" if D[sel, 2].mean() > 0 else "Xt"     # D = r_M - r_X: metals above -> X below its plane
+    site = site.astype(str)
     species = []
     for L in (0, 1):
         sm = set(symbols[(layer == L) & is_m])
