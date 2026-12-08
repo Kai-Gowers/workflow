@@ -70,8 +70,12 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
         f = float(np.mean(r["freqs_thz"]))
         comp = s["components"]
         act = rc.raman_components(pg, comp)
+        # the three uniform translations (acoustic, f = 0 after the ASR) carry irreps too (A1+E in 3m) but scatter no light
+        acoustic = r["acoustic"] > 0.99
+        if acoustic and abs(f) > 1e-3:
+            raise RuntimeError(f"acoustic set at {f:.4f} THz: ASR not effective")
         groups.append({**r, "freq_thz": f, "freq_cm1": f * to_cm, "degeneracy": len(r["modes"]),
-                       "irreps": comp, "raman": act, "raman_active": bool(any(act.values())),
+                       "irreps": comp, "raman": act, "raman_active": bool(any(act.values())) and not acoustic,
                        "label": rc.dominant_label(r)})
     sym_ladder = {}
     for sp in (1e-5, 1e-4, 1e-3, 1e-2):
