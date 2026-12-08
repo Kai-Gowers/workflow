@@ -20,7 +20,10 @@ Read-only on `twisted/structures/`, `FINAL_RESULTS_TWISTED/`, `FINAL_RESULTS_HEA
    frequency change of this step is stored (`max_freq_shift_sym_thz`); DFT refs: ≤ 4e-4 THz (m3), others ≤ 5e-5.
 4. **Modes**: eigenvectors of D = Φ_G/√(m m) (phonopy masses and THz conversion). Irreps: phonopy `set_irreps`, every
    set re-derived by character reduction (`rc.reduce_characters`); a disagreement with phonopy's label raises.
-   Accidental near-degeneracies of different irreps (phonopy label None) are decomposed the same way.
+   Degenerate sets use a 1e-6 THz tolerance (after step 3 exact degeneracies are ~1e-10 THz). A set that still holds
+   more than one irrep (outside the acoustic set) stops the analysis: its weights would mix Raman-active and inactive
+   motion. (Fixed 2026-12-07 after review: the earlier 1e-3 THz tolerance merged A2 + E sets in the dense folded
+   spectrum, e.g. m3 DFT 400.6 cm⁻¹, and the A2 A1'− weight was counted as Raman-active.)
 5. **Raman activity** from the irreps (point groups: twisted homobilayer 32 → A1, E active, A2 inactive; heterobilayer
    3 → all active; 3R 3m → A1, E; 2H −3m → A1g, Eg).
 6. **Character weights** (fractions of each degenerate set's motion, mass-weighted, sum to 1):
@@ -31,6 +34,15 @@ Read-only on `twisted/structures/`, `FINAL_RESULTS_TWISTED/`, `FINAL_RESULTS_HEA
    - `folded` = 1 − weight on the sublattice-uniform subspace = motion that varies across the moiré cell
      (zone-folded monolayer modes from q ≠ 0).
    Convention check (tests): in 2H, inversion maps Xt(L0) → Xb(L1) and u → −u, so the Raman-active A1g = `A1'+`.
+7. **Comparison** (`compare.py`): shear = set with the largest shear weight; LB = Raman-active sets with breathing ≥ 0.05;
+   A1g-like = Raman-active sets weighted by the in-phase `A1'+` only (the 2H A1g, the D3 A1 partner, the bright 3R peak;
+   `A1'−` is A2u / A2 / nearly dark); E2g-like = Raman-active sets weighted by `E'`. Heterobilayers: per layer
+   (`A1'@L0/L1`, `E'@L0/L1`). Three series: DFT, model relaxed (production recipe), model at the DFT geometry
+   (`--geom fixed` on `dft` and `healthy` sources). Shifts are plotted relative to each series' own untwisted cell
+   (3R at 0° for near0, 2H at 60° for near60); the Quan/Klein overlays are near-0 data and shown for near0 only.
+   Caveat: mode-following can break D3 → C2 in model-relaxed cells (m1: imaginary shear pair at the symmetric
+   geometry); then every irrep is formally Raman-active. The A1'+/E' weighting keeps the extracted peaks comparable;
+   the point group of every row is in the CSV.
 
 ## Validation (tests/test_raman_common.py, 30 tests; run from nequix/: `uv run --no-sync python -m pytest ../workflow/raman/tests -q`)
 

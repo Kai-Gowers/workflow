@@ -66,6 +66,7 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
     rows = rc.character(gm, dec)
     pg = ir["pointgroup"]
     groups = []
+    mixed = []
     for r, s in zip(rows, ir["sets"]):
         f = float(np.mean(r["freqs_thz"]))
         comp = s["components"]
@@ -74,9 +75,16 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
         acoustic = r["acoustic"] > 0.99
         if acoustic and abs(f) > 1e-3:
             raise RuntimeError(f"acoustic set at {f:.4f} THz: ASR not effective")
+        # a set holding more than one irrep would mix Raman-active and inactive motion in one row of weights.
+        # After the group average exact degeneracies are ~1e-10 THz, so with a tight tolerance this only happens
+        # through a genuine accidental degeneracy: stop rather than report mixed weights.
+        if not acoustic and sum(comp.values()) > 1:
+            mixed.append(f"{f * to_cm:.3f} cm-1 {comp}")
         groups.append({**r, "freq_thz": f, "freq_cm1": f * to_cm, "degeneracy": len(r["modes"]),
                        "irreps": comp, "raman": act, "raman_active": bool(any(act.values())) and not acoustic,
                        "label": rc.dominant_label(r)})
+    if mixed:
+        raise RuntimeError(f"{d['id']}: {len(mixed)} degenerate set(s) mix irreps at tol {deg_tol} THz: {mixed[:5]}")
     sym_ladder = {}
     for sp in (1e-5, 1e-4, 1e-3, 1e-2):
         try:
@@ -109,7 +117,9 @@ def main():
     ap.add_argument("runs", nargs="*", help="model run dirs (raman/runs/<run>)")
     ap.add_argument("--dft", nargs="*", default=[], help="source:name, e.g. dft:MoS2_twist_m1_near0")
     ap.add_argument("--symprec", type=float, default=1e-3)
-    ap.add_argument("--degeneracy-tol", type=float, default=1e-3, help="THz")
+    ap.add_argument("--degeneracy-tol", type=float, default=1e-6,
+                    help="THz, applied after the space-group average (exact degeneracies are then ~1e-10 THz; "
+                         "1e-3 merged accidental near-degeneracies of different irreps in the folded spectrum)")
     args = ap.parse_args()
     items = [load_model_run(Path(r) if Path(r).is_absolute() else (Path.cwd() / r if (Path.cwd() / r).exists()
                                                                     else rc.RAMAN_ROOT / r)) for r in args.runs]
