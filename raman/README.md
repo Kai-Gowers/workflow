@@ -1,0 +1,60 @@
+# raman/: Gamma phonons and Raman activity of (twisted) TMD bilayers vs twist angle
+
+Goal: Raman shift (= Gamma phonon frequency, cm⁻¹) vs twist angle for MoS2 bilayers from the production Nequix model
+(`v7_cotrain_regonly_mae` + D3), validated against the DFT references, compared with experiment (e.g. Quan et al.,
+Nat. Mater. 2021). Started 2026-12-07 (branch `raman-twist-2026-12`).
+
+Read-only on `twisted/structures/`, `FINAL_RESULTS_TWISTED/`, `FINAL_RESULTS_HEALTHY/`; writes only inside `raman/`
+(`runs/` gitignored, `results/` tracked). Imports nequix's `NequixD3Calculator` and
+`scripts/eval_twisted_phonons.{relax_positions,displace_along_mode}`. Everything runs in the nequix uv env
+(phonopy 2.47.1, spglib 2.7.0).
+
+## Method
+
+1. **Gamma force constants Φ_G** (n, n, 3, 3), eV/Å²: second derivative of the energy of the periodic cell with respect to
+   moving atom i together with all its images. q = 0 needs no supercell: the result is exact for the cell.
+   - model: the analytic Hessian of the periodic cell itself (`model_gamma.py`);
+   - DFT: Φ_G = √(m_i m_j) D(q=0) from phonopy's dynamical matrix of the supercell FCs (`rc.gamma_fc_from_phonopy`).
+2. **ASR + symmetric** (`rc.asr_symmetrize`: alternating orthogonal projections, converges to the closest valid FC).
+3. **Space-group average** at symprec 1e-3 (`rc.symmetrize_by_ops`) so degeneracies and irreps are exact. The largest
+   frequency change of this step is stored (`max_freq_shift_sym_thz`); DFT refs: ≤ 4e-4 THz (m3), others ≤ 5e-5.
+4. **Modes**: eigenvectors of D = Φ_G/√(m m) (phonopy masses and THz conversion). Irreps: phonopy `set_irreps`, every
+   set re-derived by character reduction (`rc.reduce_characters`); a disagreement with phonopy's label raises.
+   Accidental near-degeneracies of different irreps (phonopy label None) are decomposed the same way.
+5. **Raman activity** from the irreps (point groups: twisted homobilayer 32 → A1, E active, A2 inactive; heterobilayer
+   3 → all active; 3R 3m → A1, E; 2H −3m → A1g, Eg).
+6. **Character weights** (fractions of each degenerate set's motion, mass-weighted, sum to 1):
+   - rigid layers: `acoustic`, `shear` (layers against each other in-plane), `breathing` (along z);
+   - per-layer monolayer Gamma patterns (fixed by symmetry + centre-of-mass orthogonality): `E'` (M vs X in-plane,
+     bulk E2g¹ ~383 cm⁻¹), `E''` (Xt vs Xb in-plane), `A1'` (Xt vs Xb along z, bulk A1g ~405 cm⁻¹), `A2''` (M vs X along z);
+     `<label>+` / `<label>-` = same / opposite coefficient in the two layers (Davydov pair);
+   - `folded` = 1 − weight on the sublattice-uniform subspace = motion that varies across the moiré cell
+     (zone-folded monolayer modes from q ≠ 0).
+   Convention check (tests): in 2H, inversion maps Xt(L0) → Xb(L1) and u → −u, so the Raman-active A1g = `A1'+`.
+
+## Validation (tests/test_raman_common.py, 30 tests; run from nequix/: `uv run --no-sync python -m pytest ../workflow/raman/tests -q`)
+
+- linear algebra: tensor/matrix round trip, ASR result symmetric + ASR + idempotent + orthogonal projection, eigen
+  equation in physical units, degenerate grouping;
+- Φ_G by three independent routes (phonopy D(0), explicit image sum with phonopy's maps, explicit supercell fold) agree
+  to 1e-8 relative on 5 DFT refs, and the eigen-solver reproduces phonopy's Gamma frequencies to 1e-6 THz;
+- basis: 18 layer vectors and 6 rigid vectors orthonormal, rigid span = layer translations, per-set weights sum to 1,
+  each basis vector fully distributed over the modes;
+- textbook 2H bilayer (D3d): shear = Eg (2-fold, weight > 0.99), breathing = A1g, A1'-pair = {A1g, A2u};
+- irreps: integer character reduction for every set, phonopy labels agree, total irrep count = the mechanical
+  representation computed independently from spglib operations;
+- space-group symmetrization: invariant under every operation, idempotent, keeps ASR, restores degeneracies after noise.
+
+Model-side checks (run-time): `--check-supercell k` folds the k×k×1 supercell Hessian to Gamma and compares with the
+direct periodic Hessian; relaxations from the as-built and from the DFT geometry are compared.
+
+## Commands
+
+```bash
+cd nequix
+uv run --no-sync python -m pytest ../workflow/raman/tests -q                          # tests
+uv run --no-sync python ../workflow/raman/analyze.py --dft dft:MoS2_twist_m1_near0      # DFT reference
+cd ../workflow
+sbatch --job-name=raman-x raman/sbatch/model_gamma_perlmutter.sbatch --source builder MoS2_twist_m2_near0
+cd ../nequix && uv run --no-sync python ../workflow/raman/analyze.py ../workflow/raman/runs/<run>
+```
