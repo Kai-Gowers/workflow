@@ -90,6 +90,8 @@ def relax_positions_opt(atoms, calc, fmax: float, max_steps: int, optimizer: str
     sys.path.insert(0, str(rc.NEQUIX_ROOT / "scripts"))
     from eval_twisted_phonons import layer_slide, relax_positions, surface_gap
 
+    if optimizer not in ("bfgs", "lbfgs"):
+        raise ValueError(f"optimizer must be 'bfgs' or 'lbfgs', got {optimizer!r}")
     if optimizer == "bfgs":
         relaxed, info = relax_positions(atoms, calc, fmax=fmax, max_steps=max_steps)
         info["optimizer"] = "bfgs"
@@ -123,9 +125,9 @@ def relax(atoms, calc, masses, args, log):
     from eval_twisted_phonons import displace_along_mode
 
     t0 = time.time()
-    opt = choose_optimizer(len(atoms), args.optimizer)
-    log["optimizer"] = opt
-    relaxed, info = relax_positions_opt(atoms, calc, fmax=args.fmax, max_steps=args.max_steps, optimizer=opt)
+    optimizer = choose_optimizer(len(atoms), args.optimizer)
+    log["optimizer"] = optimizer
+    relaxed, info = relax_positions_opt(atoms, calc, fmax=args.fmax, max_steps=args.max_steps, optimizer=optimizer)
     log["relax"] = [info]
     rounds = []
     for k in range(args.max_follow + 1):
@@ -143,7 +145,7 @@ def relax(atoms, calc, masses, args, log):
               flush=True)
         relaxed, info = relax_positions_opt(displace_along_mode(relaxed, pattern, args.follow_amplitude), calc,
                                             fmax=args.fmax * args.follow_fmax_factor, max_steps=args.max_steps,
-                                            optimizer=opt)
+                                            optimizer=optimizer)
         log["relax"].append(info)
     log["follow"] = rounds
     log["n_follow_rounds"] = len(rounds) - 1
