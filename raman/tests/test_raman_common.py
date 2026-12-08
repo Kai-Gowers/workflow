@@ -267,3 +267,27 @@ def test_symmetrize_by_ops(source, name):
     noisy, _ = rc.asr_symmetrize(noisy)
     ir = rc.irreps(p.symbols, p.positions, p.cell, rc.symmetrize_by_ops(noisy, ops), 1e-3, 1e-4)
     assert all(s["components"] for s in ir["sets"])
+
+
+@pytest.mark.parametrize("source,name", [("dft", "MoS2_twist_m1_near0"), ("healthy", "MoS2_bilayer_2H"),
+                                         ("dft", "MoS2_WS2_twist_m1_near0")])
+def test_irreps_own_fallback_matches_phonopy(source, name, monkeypatch):
+    """Our own characters (used alone when phonopy's irreps code fails, e.g. for P312 cells) give the same sets and
+    decompositions as phonopy's path (which itself already cross-checks against them set by set)."""
+    import phonopy
+
+    ph = load_dft(source, name)
+    p = ph.primitive
+    fc, _ = rc.asr_symmetrize(rc.gamma_fc_from_phonopy(ph))
+    fc, _ = rc.asr_symmetrize(rc.symmetrize_by_ops(fc, rc.space_group_ops(p.symbols, p.positions, p.cell, 1e-3)))
+    ref = rc.irreps(p.symbols, p.positions, p.cell, fc, 1e-3, 1e-6)
+    assert ref["source"] == "phonopy"
+
+    def boom(*a, **k):
+        raise RuntimeError("Rotation symbols not found.")
+
+    monkeypatch.setattr(phonopy.Phonopy, "set_irreps", boom)
+    own = rc.irreps(p.symbols, p.positions, p.cell, fc, 1e-3, 1e-6)
+    assert own["source"] == "own" and own["pointgroup"] == ref["pointgroup"]
+    assert [s["modes"] for s in own["sets"]] == [s["modes"] for s in ref["sets"]]
+    assert [s["components"] for s in own["sets"]] == [s["components"] for s in ref["sets"]]

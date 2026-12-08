@@ -453,28 +453,74 @@ def phonopy_unitcell(symbols, positions, cell, symprec: float):
     return Phonopy(u, supercell_matrix=np.eye(3, dtype=int), primitive_matrix=np.eye(3), symprec=symprec, log_level=0)
 
 
-def irreps(symbols, positions, cell, fc_gamma: np.ndarray, symprec: float, degeneracy_tol_thz: float) -> dict:
-    """Irreps at Gamma with phonopy, using the symmetry found at `symprec`. Returns the point group, and per phonopy
-    degenerate set its frequencies and label (None if phonopy cannot assign one, e.g. the acoustic zero group)."""
+def mode_characters(evecs_set: np.ndarray, ops) -> np.ndarray:
+    """Characters chi(g) = tr(E^T D(g) E) of the space spanned by the (mass-weighted, orthonormal) columns of
+    evecs_set (3n, k), for Gamma operations (R_c, perm): (D u)[perm[i]] = R_c u[i]. Mass weighting commutes with D
+    because perm only maps atoms onto atoms of the same species."""
+    n = evecs_set.shape[0] // 3
+    out = []
+    for R, perm in ops:
+        tot = 0.0
+        for c in range(evecs_set.shape[1]):
+            u = evecs_set[:, c].reshape(n, 3)
+            du = np.empty_like(u)
+            du[perm] = u @ R.T
+            tot += float(np.dot(evecs_set[:, c], du.ravel()))
+        out.append(tot)
+    return np.array(out)
+
+
+def irreps(symbols, positions, cell, fc_gamma: np.ndarray, symprec: float, degeneracy_tol_thz: float,
+           masses=None) -> dict:
+    """Irreps at Gamma, using the symmetry found at `symprec`. Returns the point group, and per degenerate set its
+    frequencies, phonopy's label (None if phonopy cannot assign one) and the decomposition into irreps.
+    Every set is decomposed twice: from phonopy's characters and from our own (mode_characters on the spglib
+    operations); the two must agree. If phonopy's irreps code fails (it cannot name the rotations of some
+    settings, e.g. P312), our own decomposition is used alone ("source": "own")."""
     ph = phonopy_unitcell(symbols, positions, cell, symprec)
     ph.force_constants = np.asarray(fc_gamma)
     pg = ph.symmetry.dataset.pointgroup if hasattr(ph.symmetry.dataset, "pointgroup") else ph.symmetry.dataset["pointgroup"]
     sg = ph.symmetry.dataset.international if hasattr(ph.symmetry.dataset, "international") else ph.symmetry.dataset["international"]
-    ph.set_irreps([0.0, 0.0, 0.0], degeneracy_tolerance=degeneracy_tol_thz)
-    ir = ph.irreps
-    labels = list(ir._ir_labels) if ir._ir_labels is not None else [None] * len(ir._degenerate_sets)
-    sets = [[int(i) for i in s] for s in ir._degenerate_sets]
-    rots = ir.conventional_rotations
+    pg = str(pg)
+    m = np.asarray(ph.primitive.masses if masses is None else masses)
+    gm = gamma_modes(np.asarray(fc_gamma), m, degeneracy_tol_thz)
+    order = np.argsort(gm.freqs_thz, kind="stable")
+    f_sorted = gm.freqs_thz[order]
+    ops = space_group_ops(symbols, positions, cell, symprec)
+    rots_c = [R for R, _ in ops]
+
+    def own(s):   # s = indices in ascending-frequency order
+        return reduce_characters(pg, rots_c, mode_characters(gm.evecs[:, order[s]], ops))
+
+    try:
+        ph.set_irreps([0.0, 0.0, 0.0], degeneracy_tolerance=degeneracy_tol_thz)
+    except RuntimeError as e:
+        source, err = "own", str(e)
+    else:
+        source, err = "phonopy", None
     out_sets = []
-    for s, lab, ch in zip(sets, labels, ir.characters):
-        comp = reduce_characters(str(pg), rots, ch)
-        if sum(_DIM[k] * v for k, v in comp.items()) != len(s):
-            raise ValueError(f"irreps {comp} do not add up to the set size {len(s)}")
-        if lab is not None and comp != {lab: 1}:   # cross-check phonopy's own assignment
-            raise ValueError(f"phonopy label {lab} but character reduction gives {comp}")
-        out_sets.append({"modes": s, "freqs_thz": [float(ir.frequencies[i]) for i in s], "label": lab,
-                         "components": comp})
-    return {"pointgroup": str(pg), "spacegroup": str(sg), "symprec": symprec, "sets": out_sets}
+    if source == "phonopy":
+        ir = ph.irreps
+        labels = list(ir._ir_labels) if ir._ir_labels is not None else [None] * len(ir._degenerate_sets)
+        sets = [[int(i) for i in s] for s in ir._degenerate_sets]
+        for s, lab, ch in zip(sets, labels, ir.characters):
+            comp = reduce_characters(pg, ir.conventional_rotations, ch)
+            if lab is not None and comp != {lab: 1}:   # cross-check phonopy's own assignment
+                raise ValueError(f"phonopy label {lab} but character reduction gives {comp}")
+            if own(s) != comp:
+                raise ValueError(f"phonopy characters give {comp}, own characters {own(s)}")
+            out_sets.append({"modes": s, "freqs_thz": [float(ir.frequencies[i]) for i in s], "label": lab,
+                             "components": comp})
+    else:
+        for s in degenerate_groups(f_sorted, degeneracy_tol_thz):
+            s = sorted(int(i) for i in s)     # (argsort may permute exact ties inside a set)
+            out_sets.append({"modes": s, "freqs_thz": [float(f_sorted[i]) for i in s],
+                             "label": None, "components": own(s)})
+    for o in out_sets:
+        if sum(_DIM[k] * v for k, v in o["components"].items()) != len(o["modes"]):
+            raise ValueError(f"irreps {o['components']} do not add up to the set size {len(o['modes'])}")
+    return {"pointgroup": pg, "spacegroup": str(sg), "symprec": symprec, "sets": out_sets, "source": source,
+            "phonopy_error": err}
 
 
 def raman_active(pointgroup: str, label: str | None) -> bool | None:

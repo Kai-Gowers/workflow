@@ -53,7 +53,7 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
     fc, asr2 = rc.asr_symmetrize(fc)          # (group average preserves the ASR; this only removes round-off)
     gm = rc.gamma_modes(fc, d["masses"], deg_tol)
     shift = float(np.abs(np.sort(gm.freqs_thz) - np.sort(gm_asr.freqs_thz)).max())
-    ir = rc.irreps(d["symbols"], d["positions"], d["cell"], fc, symprec, deg_tol)
+    ir = rc.irreps(d["symbols"], d["positions"], d["cell"], fc, symprec, deg_tol, d["masses"])
     # phonopy and rc.gamma_modes diagonalize the same matrix: frequencies must agree mode by mode
     f_ir = np.array([f for s in ir["sets"] for f in s["freqs_thz"]])
     idx = np.array([i for s in ir["sets"] for i in s["modes"]])
@@ -93,7 +93,7 @@ def analyze(d: dict, symprec: float, deg_tol: float) -> dict:
             sym_ladder[str(sp)] = f"error: {e}"
     return {"id": d["id"], "kind": d["kind"], "meta": d["meta"], "n_atoms": len(d["symbols"]),
             "species": dec.species, "interlayer_metal_dz_A": dec.z_metal[1] - dec.z_metal[0],
-            "pointgroup": pg, "spacegroup": ir["spacegroup"], "symprec": symprec, "n_ops_vs_symprec": sym_ladder,
+            "pointgroup": pg, "spacegroup": ir["spacegroup"], "irreps_source": ir["source"], "symprec": symprec, "n_ops_vs_symprec": sym_ladder,
             "asr": asr_info, "max_freq_shift_sym_thz": shift, "degeneracy_tol_thz": deg_tol,
             "units": {"THz_to_cm1": to_cm, "DefaultToTHz": to_thz}, "groups": groups}
 
