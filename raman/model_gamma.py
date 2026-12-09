@@ -12,7 +12,7 @@ Per cell -> raman/runs/<name>__<source>__<geom>__<model tag>/
   supercell_check.json (--check-supercell k) Phi_G from the k x k x 1 supercell Hessian folded to Gamma vs the direct one
 
 Relaxation = the production twisted recipe (nequix/sbatch/perlmutter/submit_twisted_small_angle_tight.sh): positions-only
-BFGS (cell fixed) to fmax 1e-4 eV/A, then mode-following: while a non-acoustic Gamma mode is below -0.005 THz, displace
+BFGS (cell fixed) to fmax 1e-4 eV/A, then mode-following: while a non-acoustic Gamma mode is below -0.02 THz (--follow-threshold; 0.005 until 2026-12-09), displace
 0.3 A (largest atom) along the softest one and re-relax at fmax 2e-5, at most 5 rounds. The Gamma check uses the exact
 Gamma force constants of the cell (no supercell needed at q = 0).
 """
@@ -209,7 +209,7 @@ def main():
     ap.add_argument("--fmax", type=float, default=1e-4)
     ap.add_argument("--max-steps", type=int, default=5000)
     ap.add_argument("--max-follow", type=int, default=5)
-    ap.add_argument("--follow-threshold", type=float, default=0.005)
+    ap.add_argument("--follow-threshold", type=float, default=0.02, help="THz; was 0.005 until 2026-12-09 (m8/m11 -0.007 THz kicks were zero-cost, spectrum unchanged)")
     ap.add_argument("--follow-fmax-factor", type=float, default=0.2)
     ap.add_argument("--follow-amplitude", type=float, default=0.3)
     ap.add_argument("--check-supercell", type=int, default=0, help="also fold the k x k x 1 supercell Hessian (k >= 2)")
