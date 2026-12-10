@@ -18,7 +18,8 @@ Summing over a degenerate set makes the result independent of the basis inside t
 intensities only within one cell and one parameter set.
 
 Output: raman/results/<id>/raman_bpm.csv (+ .json) - one row per degenerate set below --max-cm1, with frequency,
-shear/breathing weights (rc.character), and I / I_max(<60 cm-1 non-acoustic) for every parameter set.
+shear/breathing weights (rc.character), and I / I_max(5-60 cm-1 non-acoustic) for every parameter set (modes below
+5 cm-1 are listed but not measurable).
 """
 from __future__ import annotations
 
@@ -159,7 +160,8 @@ def run(d: dict, args) -> dict:
             pos += m
         per_set = np.array(per_set)
         f_set = np.array([np.mean(rows[k]["freqs_thz"]) * to_cm for k in keep])
-        ref = per_set[f_set < 60].max() if np.any(f_set < 60) and per_set[f_set < 60].max() > 0 else 1.0
+        win = (f_set >= 5.0) & (f_set < 60.0)   # measurable window: Raman filters cut below ~5 cm-1, where (n+1)/w diverges
+        ref = per_set[win].max() if np.any(win) and per_set[win].max() > 0 else 1.0
         inten[name] = per_set / ref
         n_fu = int(np.isin(np.asarray(d["symbols"]), rc.METALS).sum())
         inten["abs_" + name] = per_set / n_fu          # per formula unit: comparable between cells, same parameter set
