@@ -147,7 +147,8 @@ def read_eps(outcar: Path) -> np.ndarray | None:
                         r"((?:\s*[-\d.Ee+]+\s+[-\d.Ee+]+\s+[-\d.Ee+]+\s*\n){3})", txt)
     if not blocks:
         return None
-    return np.array([[float(v) for v in l.split()] for l in blocks[-1].strip().splitlines()])
+    e = np.array([[float(v) for v in l.split()] for l in blocks[-1].strip().splitlines()])
+    return (e + e.T) / 2   # eps is symmetric; the ISYM=0 run leaves an antisymmetric residue ~2e-3 (numerical noise)
 
 
 def analyze(_):
