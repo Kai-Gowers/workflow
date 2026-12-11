@@ -44,3 +44,23 @@ def test_bond_counts_small_cell_and_forbidden_modes_dark():
     for r in res["rows"]:
         if 390 < r["freq_cm1"] < 402:     # A2u partner of A1g
             assert max(r[f"I_{n}"] for n in ri.SS_SETS) < 1e-8
+
+
+def test_crossed_polarization_and_local_interlayer_character_3R():
+    """3R (C3v): the rigid shear E pair is as bright crossed as parallel (orientation-averaged E pair) and slides;
+    the breathing A1 mode is dark crossed and breathes."""
+    d = load_dft_ref("healthy:MoS2_bilayer_3R")
+
+    class A:
+        symprec, degeneracy_tol, max_plane_spread, max_cm1 = 1e-3, 1e-6, 0.5, 450.0
+
+    rows = ri.run(d, A)["rows"]
+    sh = max(rows, key=lambda r: r["shear"])
+    lb = max(rows, key=lambda r: r["breathing"])
+    assert sh["degeneracy"] == 2 and sh["il_slide"] > 0.99 and sh["il_breath"] < 1e-6
+    assert lb["degeneracy"] == 1 and lb["il_breath"] > 0.99 and lb["il_slide"] < 1e-6
+    for n in ri.SS_SETS:
+        if n == "intra":
+            continue
+        assert abs(sh[f"Ix_{n}"] - sh[f"I_{n}"]) <= 1e-6 * max(sh[f"I_{n}"], 1e-12)
+        assert lb[f"Ix_{n}"] <= 1e-8 * max(lb[f"I_{n}"], 1.0)
