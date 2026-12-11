@@ -1,0 +1,38 @@
+# LREAL=.FALSE. multilayer graphene + hBN heterostructures (`TWIST_VARIANT=lrealf_ml`)
+
+Started 2026-12-11. Untwisted PBE+D3 phonon references with `LREAL = .FALSE.` in **both** the relaxation and
+the statics. Additive only: `build_inputs.py` and host-local templates `common/*_templates_lrealf_ml/` (production
+templates with only the LREAL line changed); no shared script edited. Run dirs `bilayer_examples_lrealf_ml/`,
+`phonopy_bilayer_examples_lrealf_ml/` (gitignored) → `FINAL_RESULTS_LREALF_ML/` (variant default output).
+
+| name | what | atoms | phonopy dim | displacements |
+|---|---|---|---|---|
+| graphene_bilayer_AB | Bernal bilayer (redo of LREAL=Auto reference) | 4 | 5 5 1 | 4 |
+| graphene_trilayer_ABA | Bernal trilayer (P-6m2) | 6 | 5 5 1 | 6 |
+| graphene_trilayer_ABC | rhombohedral trilayer (P-3m1) | 6 | 5 5 1 | 6 |
+| graphene_tetralayer_ABCA | rhombohedral tetralayer (P-3m1) | 8 | 5 5 1 | 8 |
+| graphene_BN_AB / _BA | 1x1, production registries, a = mean (±0.86 %) | 4 | 5 5 1 | 8 |
+| MoSe2_BN_3on4 / WSe2_BN_3on4 | aligned 3x3 TMD / 4x4 hBN, M over B (±0.9 %) | 59 | 2 2 1 (236 at) | 76 |
+| MoS2_BN_4on5 | aligned 4x4 MoS2 / 5x5 hBN, M over B (∓0.28 %) | 98 | 1 1 1 (12.6 Å) | 120 |
+
+Lattice from the refined monolayers in `FINAL_RESULTS_HEALTHY/<mat>/POSCAR`. Heterostructures get `LDIPOL/IDIPOL=3`.
+1x1 cells keep the production relaxation (21x21x1, EDIFFG -1E-7, 2 nodes/5 h). Supercells use the same k-density
+(ceil(21/n)), EDIFFG -1E-4 (twisted precedent), 4 nodes/24 h. Graphene stacks with N > 2 use c = 20 + 3.42(N-2) Å so the
+vacuum stays at the production bilayer value. ENCUT stays 520 eV (production).
+
+## Steps (export `TWIST_VARIANT=lrealf_ml`, phonon-env)
+
+```bash
+python3 scripts/lrealf_multilayer/build_inputs.py init-templates      # once per host
+python3 scripts/lrealf_multilayer/build_inputs.py build               # all 9 (or names)
+python3 relaxation/bilayer/submit_bilayer_job.py bilayer_examples_lrealf_ml/<name>
+# after relaxation:
+python3 phonopy/prepare_and_submit.py --bilayer bilayer_examples_lrealf_ml/<name> \
+    --dim "$(cat bilayer_examples_lrealf_ml/<name>/phonopy_dim.txt)" --no-submit
+python3 scripts/lrealf_multilayer/build_inputs.py patch-statics <name>   # static KPOINTS + dipole, BEFORE disp dirs
+python3 phonopy/bilayer/setup_displacements.py <name>
+python3 phonopy/postprocess_results.py --bilayer <name>_staticpoint --dim "..."
+```
+
+Relaxations submitted 2026-12-11: jobs 63042714 (graphene_bilayer_AB), 63042717 (graphene_BN_AB), 63042720 (graphene_BN_BA),
+63042722 (ABCA), 63042724 (ABA), 63042725 (ABC), 63042726 (MoS2_BN_4on5), 63042728 (MoSe2_BN_3on4), 63042729 (WSe2_BN_3on4).
