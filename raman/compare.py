@@ -14,6 +14,10 @@ Per analysed cell it extracts
                 heterobilayers: per layer (A1'@L0, A1'@L1), since the two layers' A1' modes do not combine.
   - E2g-like  : Raman-active sets with E' weight >= 0.05, E'-weighted mean frequency and the weighted spread;
                 heterobilayers per layer (E'@L0, E'@L1).
+Peaks (2026-12-10): where results/<cell>/peak_id.csv exists (raman/peak_id.py: symmetry + crossed-polarizer BPM + local
+interlayer motion), the low-frequency panel plots ITS shear (S, filled) / near-miss (S?, open) / breathing peaks, sized by
+BPM intensity. The old 'shear' (largest UNIFORM-sliding weight anywhere) is kept in the CSV as uniform_slide_cm1 and drawn
+as a faint grey dot: it is not a Raman peak (at m13 it is the 5 cm-1 sliding mode).
 Weights are mass-weighted eigenvector projections (fraction of the mode's motion; see README). They are NOT Raman
 intensities: no polarizability model is included.
 Writes results/compare_<tag>_<family>.csv/.png (all three series: DFT, model relaxed, model at the DFT geometry).
@@ -114,19 +118,24 @@ def main():
         if th is None:
             raise ValueError(f"no twist angle for {name}")
         e = extract(res)
+        pk = rc.RESULTS / res["id"] / "peak_id.csv"
+        e["peaks"] = ([(r["kind"], float(r["freq_cm1"]), float(r["I"]) if r["kind"] == "LB" else float(r["Ix"]))
+                       for r in csv.DictReader(open(pk))] if pk.exists() else None)
         rows.append({"name": name, "kind": kind, "source": parts[1], "theta_deg": th, "n_atoms": res["n_atoms"],
                      "pointgroup": res["pointgroup"], **e})
     rows.sort(key=lambda r: (r["kind"], r["name"].startswith("MoS2_WS2"), r["theta_deg"] or 0))
     out = rc.RESULTS / f"compare_{args.model_tag}_{args.family}.csv"
     with open(out, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["name", "kind", "source", "theta_deg", "n_atoms", "pointgroup", "shear_cm1", "shear_weight",
+        w.writerow(["name", "kind", "source", "theta_deg", "n_atoms", "pointgroup", "uniform_slide_cm1", "uniform_slide_weight",
+                    "peak_id(kind:freq:I)",
                     "LB_modes(freq:weight)", "A1g_like_cm1", "A1g_spread", "E2g_like_cm1", "E2g_spread", "E2g_sets",
                     "A1g_L0_cm1", "A1g_L1_cm1", "E2g_L0_cm1", "E2g_L1_cm1"])
         fmt = lambda v: f"{v:.2f}" if v is not None else ""  # noqa: E731
         for r in rows:
             w.writerow([r["name"], r["kind"], r["source"], f"{r['theta_deg']:.3f}", r["n_atoms"], r["pointgroup"],
                         f"{r['shear_cm1']:.2f}", f"{r['shear_w']:.3f}",
+                        " ".join(f"{k}:{f:.2f}:{i:.3f}" for k, f, i in r["peaks"]) if r["peaks"] is not None else "",
                         " ".join(f"{a:.2f}:{b:.2f}" for a, b in r["lb"]),
                         fmt(r["a1_cm1"]), fmt(r["a1_spread"]),
                         fmt(r["e2_cm1"]), fmt(r["e2_spread"]),
@@ -168,12 +177,25 @@ def plot(rows, args, path):
         rr = [r for r in hom if r["kind"] == kind]
         if not rr:
             continue
-        a.scatter([r["theta_deg"] for r in rr], [r["shear_cm1"] for r in rr], marker=s["marker"], facecolors="none",
-                  edgecolors=s["color"], s=50, label=f"{s['label']} shear")
+        a.scatter([r["theta_deg"] for r in rr], [r["shear_cm1"] for r in rr], marker=".", color="0.75", s=20, zorder=1)
         for r in rr:
-            for f, w in r["lb"]:
-                a.scatter([r["theta_deg"]], [f], marker=s["marker"], color=s["color"], s=15 + 120 * w)
-        a.scatter([], [], marker=s["marker"], color=s["color"], label=f"{s['label']} LB (size = weight)")
+            if r["peaks"] is None:      # no peak_id: old rule (breathing weight >= 0.05, size = weight)
+                for f, w in r["lb"]:
+                    a.scatter([r["theta_deg"]], [f], marker=s["marker"], facecolors="none", edgecolors=s["color"],
+                              s=15 + 120 * w, lw=0.8)
+                continue
+            for k, f, inten in r["peaks"]:
+                if k == "LB":
+                    a.scatter([r["theta_deg"]], [f], marker=s["marker"], color=s["color"], s=15 + 120 * inten, alpha=0.6)
+                elif k == "S":
+                    a.scatter([r["theta_deg"]], [f], marker="D", color="#2a7fff", edgecolors="k", s=30 + 300 * inten, zorder=5)
+                else:
+                    a.scatter([r["theta_deg"]], [f], marker="D", facecolors="none", edgecolors="#2a7fff", s=30 + 300 * inten,
+                              lw=1.2, zorder=5)
+        a.scatter([], [], marker=s["marker"], color=s["color"], alpha=0.6, label=f"{s['label']} LB peak (size = I)")
+    a.scatter([], [], marker="D", color="#2a7fff", edgecolors="k", label="shear peak, all checks (size = crossed I)")
+    a.scatter([], [], marker="D", facecolors="none", edgecolors="#2a7fff", label="shear near-miss (1 check failed)")
+    a.scatter([], [], marker=".", color="0.75", label="uniform-sliding mode (old 'shear'; not a peak)")
     a.set(xlabel="twist angle (deg)", ylabel="Raman shift (cm$^{-1}$)", title="interlayer modes", xlim=xlim, ylim=(-2, 50))
     a.legend(fontsize=6.5, loc="lower right")
     for i, (key, lab, ex) in enumerate((("a1_cm1", "A1g-like", "A1g"), ("e2_cm1", "E2g-like", "E2g"))):
