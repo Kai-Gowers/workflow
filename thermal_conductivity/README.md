@@ -125,6 +125,19 @@ Phono3py normalises κ by the vacuum-padded cell volume, so `kappa_cell` depends
 - `fdcheck`: analytic Hessian (incl. D3) vs central finite differences of the wrapped forces (δ = 0.002/0.005/0.01 Å).
 - `estimate.json`: displacement count, FC2/FC3 memory, irreducible q-points, LBTE collision-matrix size, before any heavy run.
 
+## Campaign scripts (2026-12-11)
+
+- `twist_scan.py {setup,submit,report}`: κ(θ) effect-size scan. MoS2 3R / 2H / twisted m1–m3 (near0), RTA, v7 model, FC2 raw + projected
+  (projected only for m2/m3). Every cell is sampled at the same q-point density, n = ceil(L/a), with L = 200 / 300 / 500 Å
+  (m2/m3: 200 / 300 only; m2 at 500 would take about 2 days). Only the primary (L = 300) tag runs relax + forces; the other mesh tags
+  symlink its `relaxed/` and `fc3/`. Forces run on a GPU job (`KAPPA_STOP_AFTER_FORCES=1`); κ runs on a full CPU node
+  (`sbatch/kappa_cpu_perlmutter.sbatch`, dependent job). Report → `results/twist_scan/<tag>/report.md`.
+- `bulk_kappa.py {build,relax,disps,forces,kappa,report}`: bulk 2H-MoS2 (P6₃/mmc, built from the 2H bilayer with c = 2·dz, then
+  a full cell relaxation with the model under FixSymmetry). FC2 8×8×3, FC3 4×4×2, cutoff 6 Å, amplitude 0.03 Å. Gives LBTE + RTA
+  for κ_inplane and κ_zz at the Eriksson mesh (30×30×10, with and without isotopes) and at 40×40×12, plus RTA at 48×48×16 and
+  64×64×20. Compared against Eriksson et al. ACS Nano 2023 Fig. 2c and experiment. This is a setup sanity check, not a validation
+  of FC3. Sbatch: `sbatch/bulk_gpu_perlmutter.sbatch`, then the CPU sbatch with `KAPPA_SCRIPT="thermal_conductivity/bulk_kappa.py kappa"`.
+
 ## Physics limitations (also in every `kappa.json`)
 
 - **3-phonon scattering only, with FC2/FC3 at 0 K.**
