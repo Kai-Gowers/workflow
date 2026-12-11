@@ -4,7 +4,9 @@ parameters of raman_intensity.py (2026-12-10). Plain ground-state DFT, no DFPT:
 
   1. Gamma modes from the DFT force constants (FINAL_RESULTS_HEALTHY/MoS2_bilayer_{3R,2H}).
   2. For each selected mode, displace the atoms by +-c along it (u_i = c e_i / sqrt(m_i), c = mass-weighted amplitude).
-  3. At each geometry VASP LCALCEPS = finite-electric-field (Berry phase) clamped-ion dielectric tensor eps_inf.
+  3. At each geometry VASP LEPSILON = linear response of the electrons to an electric field -> clamped-ion eps_inf
+     (the atom displacements stay finite differences). LCALCEPS (finite field, Berry phase) was tried first and diverges
+     in this vacuum slab: the field along z needs a Berry phase over a single k-point string (2026-12-10).
   4. alpha = V (eps - 1) / (4 pi) [A^3, same units as the BPM]; Raman tensor dalpha/dQ = (alpha(+c) - alpha(-c)) / (2c).
      Only in-plane components (xx, yy, xy) are used: the slab's eps_zz in a supercell with vacuum is a series combination
      with the vacuum, not the sheet's own response.
@@ -40,7 +42,7 @@ STACKINGS = ("MoS2_bilayer_3R", "MoS2_bilayer_2H")
 AMP_INTER = (0.30, 0.60)   # ~0.017 / 0.034 A per atom for rigid-layer modes
 AMP_INTRA = (0.30,)         # ~0.03 A on S for the intralayer modes
 
-INCAR = """# DFT Raman tensor by finite differences (raman/dft_raman_tensor.py): clamped-ion eps_inf from a finite electric field
+INCAR = """# DFT Raman tensor by finite differences (raman/dft_raman_tensor.py): clamped-ion eps_inf by linear response (LEPSILON)
 PREC = Accurate
 ENCUT = 520
 EDIFF = 1E-8
@@ -54,9 +56,9 @@ NSW = 0
 IBRION = -1
 ISYM = 0
 IVDW = 12
-LCALCEPS = .TRUE.
-KPAR = 16
-NCORE = 4
+LEPSILON = .TRUE.
+KPAR = 32
+NCORE = 1
 LWAVE = .FALSE.
 LCHARG = .FALSE.
 """
