@@ -36,3 +36,10 @@ python3 phonopy/postprocess_results.py --bilayer <name>_staticpoint --dim "..."
 
 Relaxations submitted 2026-12-11: jobs 63042714 (graphene_bilayer_AB), 63042717 (graphene_BN_AB), 63042720 (graphene_BN_BA),
 63042722 (ABCA), 63042724 (ABA), 63042725 (ABC), 63042726 (MoS2_BN_4on5), 63042728 (MoSe2_BN_3on4), 63042729 (WSe2_BN_3on4).
+
+**LDIPOL two-step start (2026-12-11).** graphene_BN_AB (63042717) diverged in its first SCF (LDIPOL/IDIPOL=3 from random
+wavefunctions → "Sub-Space-Matrix is not hermitian", E → −250 eV, MPI_Abort). `dipole_twostep.py <dir>...` patches a run dir:
+step 1 = `INCAR.pre` (SCF only, no LDIPOL, writes WAVECAR/CHGCAR), step 2 = the original INCAR + ISTART=1, ICHARG=1,
+DIPOL = slab centre, AMIX=0.2; both steps run in one `bat`; old outputs → `failed_<jobid>/`. Applied to graphene_BN_AB/BA,
+resubmitted as 63053275 / 63053277 (63042720 cancelled before it started). If the hBN/TMD dipole jobs (63042726/28/29) diverge
+the same way, apply the same script.
