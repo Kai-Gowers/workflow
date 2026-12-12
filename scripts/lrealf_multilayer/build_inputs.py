@@ -123,10 +123,21 @@ def gap_from(name):
 
 
 def finish(symbols, frac_xy, z_cart, a, c, comment):
-    """Centre the slab at z = c/2, sort nothing (layer order kept), return Atoms."""
+    """Centre the slab at z = c/2, group atoms by element, return Atoms.
+
+    Grouping is stable (elements in order of first appearance, layer order kept within each
+    element) so the POSCAR has one species entry per element. Without it the tiled hBN/TMD
+    supercells came out as Mo S Mo S ... (50-82 entries); VASP rejected the 82-entry MoS2_BN_4on5
+    ("type information is not consistent with the number of types", job 63042726).
+    """
     z = np.asarray(z_cart, float)
     z = z - 0.5 * (z.max() + z.min()) + c / 2
     frac = np.column_stack([np.mod(np.asarray(frac_xy), 1.0), z / c])
+    symbols = list(symbols)
+    order_el = list(dict.fromkeys(symbols))
+    idx = sorted(range(len(symbols)), key=lambda i: order_el.index(symbols[i]))
+    symbols = [symbols[i] for i in idx]
+    frac = frac[idx]
     at = Atoms(symbols=symbols, scaled_positions=frac, cell=hex_cell(a, c), pbc=True)
     at.info["comment"] = comment
     return at
@@ -268,6 +279,9 @@ def cmd_build(args):
     rows = []
     for name in names:
         at, meta = build(name)
+        syms = at.get_chemical_symbols()
+        n_runs = 1 + sum(s != t for s, t in zip(syms, syms[1:]))
+        assert n_runs == len(set(syms)), f"{name}: {n_runs} species entries for {len(set(syms))} elements"
         d = root / name
         rows.append((name, meta))
         if args.dry_run:

@@ -43,3 +43,10 @@ step 1 = `INCAR.pre` (SCF only, no LDIPOL, writes WAVECAR/CHGCAR), step 2 = the 
 DIPOL = slab centre, AMIX=0.2; both steps run in one `bat`; old outputs → `failed_<jobid>/`. Applied to graphene_BN_AB/BA,
 resubmitted as 63053275 / 63053277 (63042720 cancelled before it started). If the hBN/TMD dipole jobs (63042726/28/29) diverge
 the same way, apply the same script.
+
+2026-12-12: MoS2_BN_4on5 (63042726) failed in 27 s with VASP "type information is not consistent with the number of types":
+the builder kept tiled layer order, so the POSCAR had one species entry per Mo-S / B-N run (82 entries; MoSe2/WSe2_BN_3on4 had 50
+and ran). `finish()` now groups atoms by element (stable; layer order kept within each element) and `build` asserts one entry per
+element. Rebuilt (same 98 atoms, cell, INCAR/KPOINTS/bat; failed outputs in `MoS2_BN_4on5/failed_63042726/`) and resubmitted as
+63088131. The running MoSe2/WSe2_BN_3on4 relaxations (63042728/29) keep the 50-entry layout (same POTCAR per element, so forces
+are unaffected); regroup their CONTCARs by element before `prepare_and_submit.py` so the statics get the normal layout.
