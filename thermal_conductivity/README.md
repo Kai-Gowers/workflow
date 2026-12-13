@@ -138,6 +138,21 @@ Phono3py normalises κ by the vacuum-padded cell volume, so `kappa_cell` depends
   64×64×20. Compared against Eriksson et al. ACS Nano 2023 Fig. 2c and experiment. This is a setup sanity check, not a validation
   of FC3. Sbatch: `sbatch/bulk_gpu_perlmutter.sbatch`, then the CPU sbatch with `KAPPA_SCRIPT="thermal_conductivity/bulk_kappa.py kappa"`.
 
+### Split RTA runs (`run_kappa.py --part I/N` / `--assemble`, 2026-12-13)
+
+The unsplit RTA computes every ir grid point in one process with no checkpoint. m1 L500 and bulk 2H hit the 24 h wall and
+lost everything; m2 L300, m3 L300 and m3 L200 were OOM-killed (490 GB) 19–29 min into the transport step. `--part I/N` computes the
+scattering rates (incl. isotope) of the strided slice I::N of phono3py's ir grid points (BZ-grid indices, `is_kappa_star`) and
+writes per-grid-point `kappa-m<mesh>-g<gp>.<variant>.hdf5` files plus a `part_III_of_NNN.json` marker into
+`runs/<run>/<tag>/kappa/gamma_parts_<variant>/`; nothing goes to `results/`. `--assemble` checks that the markers form one complete
+split on the same mesh, that the slices cover the ir set exactly once and that every gamma file exists, then lets phono3py read the
+gammas back (`read_gamma`) and writes the usual results (`kappa.json` gets `assembled_from_parts`). RTA only. Every part
+re-does the FC3/FC2 setup, which is deterministic and takes ~10 min for m1. Validated on 3R at 16×16: 3-part split + assemble is
+bit-identical to the unsplit run (κ(T) tensor, per-mode gamma, gamma_isotope). The CPU sbatch takes `KAPPA_NPARTS` (array
+task i → `--part i/N`) and `KAPPA_ARGS` (e.g. `--assemble`); the usage is in its header.
+Splitting bounds the wall time per job and keeps finished grid points. It does not lower the peak memory of a single grid
+point, so whether it also fixes the m2/m3 OOM still has to be measured.
+
 ## Physics limitations (also in every `kappa.json`)
 
 - **3-phonon scattering only, with FC2/FC3 at 0 K.**

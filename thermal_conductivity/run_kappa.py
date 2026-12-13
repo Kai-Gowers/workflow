@@ -182,30 +182,123 @@ def resolve_transport(params: dict, td: Path) -> tuple[bool, str]:
     return False, f"auto: collision matrix {gb:.2f} GB > {budget} GB -> RTA fallback"
 
 
-def run_one(ph3, fc, variant: str, params: dict, kdir: Path, is_lbte: bool) -> dict:
+def ir_grid_points_bzg(ph3) -> np.ndarray:
+    """Irreducible grid points in BZ-grid indexing, exactly as phono3py's RTA loop chooses them (is_kappa_star)."""
+    from phonopy.phonon.grid import get_ir_grid_points
+
+    bz = ph3.phph_interaction.bz_grid
+    ir_grg, _, _ = get_ir_grid_points(bz)
+    return np.array(bz.grg2bzg[ir_grg], dtype="int64")
+
+
+def parts_dir(td: Path, variant: str) -> Path:
+    return td / "kappa" / f"gamma_parts_{variant}"
+
+
+def run_part(ph3, fc, variant: str, params: dict, td: Path, part: tuple[int, int]) -> dict:
+    """RTA gamma (incl. isotope) at the strided slice part[0]::part[1] (1-based) of the ir grid points, written as
+    per-grid-point kappa-m*-g<gp>.<variant>.hdf5 files; --assemble reads them back. Bounds the wall time per job
+    and keeps finished grid points if a job dies."""
+    i, n = part
     ph3.fc2 = fc
     ph3.mesh_numbers = params["mesh"]
     t0 = time.time()
     ph3.init_phph_interaction()
+    ir = ir_grid_points_bzg(ph3)
+    gps = ir[i - 1::n]
+    pdir = parts_dir(td, variant)
+    pdir.mkdir(parents=True, exist_ok=True)
+    cwd = os.getcwd()
+    os.chdir(pdir)
+    try:
+        ph3.run_thermal_conductivity(
+            is_LBTE=False, temperatures=params["temperatures"], is_isotope=params["isotope"],
+            boundary_mfp=params["boundary_mfp_um"], grid_points=gps, write_gamma=True, write_kappa=False,
+            output_filename=variant, log_level=0,
+        )
+    finally:
+        os.chdir(cwd)
+    info = {"part": i, "n_parts": n, "grid_points": gps.tolist(), "n_ir_total": int(len(ir)),
+            "mesh": list(params["mesh"]), "seconds": time.time() - t0, "host": os.uname().nodename}
+    write_json(pdir / f"part_{i:03d}_of_{n:03d}.json", info)
+    return info
+
+
+def check_parts(ph3, td: Path, variant: str, params: dict) -> dict:
+    """Every ir grid point covered by exactly one finished part (same mesh) and its gamma file present."""
+    import glob
+
+    ir = ir_grid_points_bzg(ph3)
+    pdir = parts_dir(td, variant)
+    markers = sorted(glob.glob(str(pdir / "part_*_of_*.json")))
+    if not markers:
+        raise SystemExit(f"no finished parts in {pdir}")
+    infos = [read_json(Path(m)) for m in markers]
+    ns = {d["n_parts"] for d in infos}
+    if len(ns) != 1:
+        raise SystemExit(f"{pdir}: parts from different splits {sorted(ns)}")
+    n = ns.pop()
+    done = sorted(d["part"] for d in infos)
+    if done != list(range(1, n + 1)):
+        raise SystemExit(f"{pdir}: missing parts {sorted(set(range(1, n + 1)) - set(done))} of {n}")
+    covered = np.sort(np.concatenate([d["grid_points"] for d in infos]))
+    assert all(list(d["mesh"]) == list(params["mesh"]) for d in infos), "parts computed on another mesh"
+    assert np.array_equal(covered, np.sort(ir)), "parts do not cover the ir grid points exactly once"
+    m = "".join(str(x) for x in params["mesh"])
+    missing = [g for g in ir if not (pdir / f"kappa-m{m}-g{g}.{variant}.hdf5").exists()]
+    assert not missing, f"gamma files missing for grid points {missing[:10]}"
+    return {"n_parts": n, "n_ir": int(len(ir)), "part_seconds_sum": float(sum(d["seconds"] for d in infos)),
+            "part_seconds_max": float(max(d["seconds"] for d in infos))}
+
+
+def run_one(ph3, fc, variant: str, params: dict, kdir: Path, is_lbte: bool, assemble_td: Path | None = None) -> dict:
+    """assemble_td: check the --part slices of that tag dir and assemble kappa from their gamma files (RTA only)
+    instead of computing gamma."""
+    ph3.fc2 = fc
+    ph3.mesh_numbers = params["mesh"]
+    t0 = time.time()
+    ph3.init_phph_interaction()
+    read_dir, parts = None, None
+    if assemble_td is not None:
+        parts = check_parts(ph3, assemble_td, variant, params)
+        read_dir = parts_dir(assemble_td, variant)
+        print(f"   {variant}: assembling {parts['n_ir']} ir grid points from {parts['n_parts']} parts", flush=True)
     cwd = os.getcwd()
     kdir.mkdir(parents=True, exist_ok=True)
-    os.chdir(kdir)
+    os.chdir(read_dir or kdir)
     try:
         ph3.run_thermal_conductivity(
             is_LBTE=is_lbte, temperatures=params["temperatures"], is_isotope=params["isotope"],
             boundary_mfp=params["boundary_mfp_um"], transport_type="SMM19" if params["wigner"] else None,
             write_kappa=True, output_filename=variant, log_level=0,
+            read_gamma=read_dir is not None, input_filename=variant if read_dir is not None else None,
         )
+        if read_dir is not None:  # move the assembled full-mesh file next to the unsplit runs' output
+            m = "".join(str(x) for x in params["mesh"])
+            f = Path(f"kappa-m{m}.{variant}.hdf5")
+            if f.exists():
+                os.replace(f, kdir / f.name)
     finally:
         os.chdir(cwd)
     tc = ph3.thermal_conductivity
-    return {"tc": tc, "arrays": kappa_arrays(tc), "seconds": time.time() - t0}
+    return {"tc": tc, "arrays": kappa_arrays(tc), "seconds": time.time() - t0, "parts": parts}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("tag_dirs", nargs="+")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--part", metavar="I/N", help="RTA only: compute gamma at the I-th (1-based) strided slice of N of "
+                   "the ir grid points into kappa/gamma_parts_<variant>/ and stop (no results written)")
+    g.add_argument("--assemble", action="store_true", help="RTA only: check all --part slices are present and "
+                   "compute kappa from their gamma files; writes the usual results")
     args = ap.parse_args()
+    part = None
+    if args.part:
+        i, n = (int(x) for x in args.part.split("/"))
+        if not 1 <= i <= n:
+            ap.error(f"--part {args.part}: need 1 <= I <= N")
+        part = (i, n)
     import phono3py
     import phonopy
 
@@ -230,7 +323,8 @@ def main() -> None:
         fc_raw, fc2_src = fc2_raw(ph3, td, params)
         fcs, check = fc2_variants(ph3, fc_raw, params, relax)
         check["fc2_source"] = fc2_src
-        write_json(out / "fc2_check.json", check)
+        if part is None:  # parts run concurrently: leave results/ to the unsplit run or --assemble
+            write_json(out / "fc2_check.json", check)
         for v in ("raw", "projected"):
             r = check[v]
             print(f"   FC2 {v:9s}: Γ6 {np.round(r['gamma6'], 3)}  min {r['min_freq_THz']:+.4f} THz "
@@ -245,6 +339,8 @@ def main() -> None:
 
         is_lbte, transport_reason = resolve_transport(params, td)
         print(f"   transport: {'LBTE' if is_lbte else 'RTA'} ({transport_reason})")
+        if (part or args.assemble) and is_lbte:
+            raise SystemExit("--part/--assemble support RTA only (LBTE needs the full collision matrix in one run)")
         results, rows = {}, []
         for variant in params["fc2_variants"]:
             r = check[variant]
@@ -258,7 +354,15 @@ def main() -> None:
                     results[variant] = entry
                     print(f"   {variant}: INVALID ({entry['invalid_reason']}), kappa skipped")
                     continue
-            k = run_one(ph3, fcs[variant], variant, params, td / "kappa", is_lbte)
+            if part is not None:
+                info = run_part(ph3, fcs[variant], variant, params, td, part)
+                print(f"   {variant}: part {part[0]}/{part[1]}: gamma at {len(info['grid_points'])} of "
+                      f"{info['n_ir_total']} ir grid points ({info['seconds']:.0f} s)", flush=True)
+                continue
+            k = run_one(ph3, fcs[variant], variant, params, td / "kappa", is_lbte,
+                        assemble_td=td if args.assemble else None)
+            if k["parts"] is not None:
+                entry["assembled_from_parts"] = k["parts"]
             arrs = k["arrays"]
             kap = arrs["kappa"]
             inpl = 0.5 * (kap[:, 0] + kap[:, 1])
@@ -293,6 +397,8 @@ def main() -> None:
             print(f"   {variant}: kappa_sheet({T[iT]:.0f} K) = {inpl[iT]*h*0.1:.3f} nW/K, kappa_2D(t={t_eff:.2f} A) = "
                   f"{inpl[iT]*h/t_eff:.2f} W/mK [{status}] ({k['seconds']:.0f} s)")
 
+        if part is not None:
+            continue
         with open(out / "kappa_T.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["fc2_variant", "T_K", "kappa_cell_xx", "kappa_cell_yy", "kappa_cell_inplane", "kappa_sheet_nWK", "kappa_2D_WmK"])
