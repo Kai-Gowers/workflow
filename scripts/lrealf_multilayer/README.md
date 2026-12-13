@@ -50,3 +50,9 @@ and ran). `finish()` now groups atoms by element (stable; layer order kept withi
 element. Rebuilt (same 98 atoms, cell, INCAR/KPOINTS/bat; failed outputs in `MoS2_BN_4on5/failed_63042726/`) and resubmitted as
 63088131. The running MoSe2/WSe2_BN_3on4 relaxations (63042728/29) keep the 50-entry layout (same POTCAR per element, so forces
 are unaffected); regroup their CONTCARs by element before `prepare_and_submit.py` so the statics get the normal layout.
+
+2026-12-12 (evening): all three hBN/TMD LDIPOL relaxations diverged without crashing: total energy jumping between steps
+(MoSe2_BN: -1230, -438, +120, -18120, -31496 eV; sensible ~ -430), the first 13 ionic steps all at NELM = 200, forces still
+1.5-2.6 eV/A (MoS2_BN 275 eV/A) after 8-20 steps. Cancelled 63042728 (20.3 h), 63042729 (20.2 h), 63088131 (6.1 h); outputs in
+`<name>/failed_<jobid>/`. MoSe2/WSe2_BN rebuilt with the species-grouping fix (same atoms/cell/INCAR/KPOINTS/bat, verified), then
+`dipole_twostep.py` on all three. Resubmitted: MoSe2_BN_3on4 63098295, WSe2_BN_3on4 63098296, MoS2_BN_4on5 63098297.
