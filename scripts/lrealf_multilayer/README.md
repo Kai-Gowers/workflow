@@ -56,3 +56,8 @@ are unaffected); regroup their CONTCARs by element before `prepare_and_submit.py
 1.5-2.6 eV/A (MoS2_BN 275 eV/A) after 8-20 steps. Cancelled 63042728 (20.3 h), 63042729 (20.2 h), 63088131 (6.1 h); outputs in
 `<name>/failed_<jobid>/`. MoSe2/WSe2_BN rebuilt with the species-grouping fix (same atoms/cell/INCAR/KPOINTS/bat, verified), then
 `dipole_twostep.py` on all three. Resubmitted: MoSe2_BN_3on4 63098295, WSe2_BN_3on4 63098296, MoS2_BN_4on5 63098297.
+
+2026-12-13: the two-step runs 63098295/96/97 converged energetically (no divergence) but hit NSW=400 with fmax 3.5e-4 / 3.5e-4 /
+5.0e-4 eV/Å (still halving every ~100 steps; residual on the hBN B/N atoms). Continued from CONTCAR: outputs moved to
+`<name>/run1/` (incl. `POSCAR.initial`), CONTCAR → POSCAR, same two-step bat (fresh no-dipole SCF on the new geometry, then LDIPOL
+relax). Resubmitted: MoSe2_BN_3on4 63128676, WSe2_BN_3on4 63128678, MoS2_BN_4on5 63128679.
