@@ -153,6 +153,16 @@ task i → `--part i/N`) and `KAPPA_ARGS` (e.g. `--assemble`); the usage is in i
 Splitting bounds the wall time per job and keeps finished grid points. It does not lower the peak memory of a single grid
 point, so whether it also fixes the m2/m3 OOM still has to be measured.
 
+Results (2026-12-13/14, NERSC):
+- m1 L300 split (4 parts, 45–52 min, MaxRSS ~33 GB each, + 12 min assemble) is bit-identical to the unsplit run
+  (κ_sheet(300 K) projected 112.677 nW/K). Part times sum to the unsplit transport time (no overhead beyond the ~10 min setup).
+- m1 L500 split (8 parts, 2.5–3.8 h each): projected κ_sheet(300 K) = 113.331 nW/K, +0.6 % vs L300 → converged in L.
+  Raw FC2 is again INVALID (−0.0012 THz on Γ-K).
+- **m3 OOM is not fixed by splitting.** One ir grid point (`--part 2/1000`) of m3 L300 at OMP 128 / 32 / 8 was OOM-killed every
+  time at ~1150 s. RSS stays at 6–15 GB, then jumps to 325–490 GB inside one 15 s sample, regardless of the thread count, so it
+  is a single large allocation, not per-thread buffers. Which array it is has not been found (paused 2026-12-14).
+  Probe script: `$SCRATCH/claude_scratch/kappa_memprobe/` on NERSC (not in git).
+
 ## Physics limitations (also in every `kappa.json`)
 
 - **3-phonon scattering only, with FC2/FC3 at 0 K.**
