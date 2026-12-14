@@ -74,3 +74,13 @@ unchanged to 1e-5 eV. MoS2_BN_4on5 (63128679) still running. Statics for the two
 - 76 displacements each (P3m1, 236-atom 2x2x1 supercells). Jobs MoSe2_BN 63132737–63132820, WSe2_BN 63132821–63132907.
   Cost estimate (scaled from twisted MoS2_WS2 m2 grid-tight statics, 1.3 node-h each) ≈ 3–5 node-h per static, ~500–900 node-h
   for both; check the first finished ones (pre/ SCF converged, step-2 energy close to step 1, no NELM hits).
+
+2026-12-14: MoSe2_BN_3on4 / WSe2_BN_3on4 statics all COMPLETED (76 + 76; 6.7–7.4 h each on 6 nodes, ~6,500 node-h in total,
+7–13× the estimate above). All vasprun complete, no NELM hits, E0 spread 2.5 meV. `postprocess_results.py --bilayer <name>_staticpoint
+--dim "2 2 1"` → `FINAL_RESULTS_LREALF_ML/{MoSe2_BN_3on4,WSe2_BN_3on4}/`. Both bands are ≥ 0 except a doubly-degenerate imaginary
+Γ mode: MoSe2_BN −0.238 THz (−8.0 cm-1), WSe2_BN −0.157 THz (−5.2 cm-1), fading out ~0.05 along Γ-K. Its eigenvector is the
+rigid in-plane interlayer shear (99.4–99.5 % explained by uniform per-layer translations, TMD against hBN): the near-flat sliding
+landscape of the aligned cell plus FC noise, not a structural instability. Left UNCORRECTED (no projection/hiphive applied).
+MoS2_BN_4on5 relaxation converged (E0 −811.2137 eV); its 120 statics were fully prepared (8x8x1 since L = 12.585 < 12.6 Å, KPAR 21,
+two-step dipole, 8 h) in `phonopy_bilayer_examples_lrealf_ml/MoS2_BN_4on5_staticpoint/` on NERSC, but sbatch refused them (user
+balance 0 node-h). **Campaign ended here: no compute left (user decision 2026-12-14).**
