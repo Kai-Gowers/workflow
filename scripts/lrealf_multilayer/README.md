@@ -61,3 +61,16 @@ are unaffected); regroup their CONTCARs by element before `prepare_and_submit.py
 5.0e-4 eV/Å (still halving every ~100 steps; residual on the hBN B/N atoms). Continued from CONTCAR: outputs moved to
 `<name>/run1/` (incl. `POSCAR.initial`), CONTCAR → POSCAR, same two-step bat (fresh no-dipole SCF on the new geometry, then LDIPOL
 relax). Resubmitted: MoSe2_BN_3on4 63128676, WSe2_BN_3on4 63128678, MoS2_BN_4on5 63128679.
+
+2026-12-13 (later): continuations converged — MoSe2_BN_3on4 in 60 steps (fmax 9.1e-5 eV/Å), WSe2_BN_3on4 in 88 (7.0e-5); energy
+unchanged to 1e-5 eV. MoS2_BN_4on5 (63128679) still running. Statics for the two converged cells (user go-ahead, all submitted at once):
+- `prepare_and_submit.py --no-submit` already creates the `disp-*` dirs (with template KPOINTS 7x7x1, no dipole). Since
+  `patch-statics` refuses once they exist, the fresh input-only dirs were deleted, `patch-statics` run (5x5x1, LDIPOL), then
+  `setup_displacements.py <name> --no-submit`. Order for the next cell: prepare (no-submit) → delete disp-* → patch-statics →
+  setup_displacements --no-submit → per-disp patches below → submit.
+- Per disp dir (campaign-local, templates untouched): `dipole_twostep.py` (no-dipole SCF → LDIPOL SCF from its WAVECAR/CHGCAR; a
+  cold-start LDIPOL SCF diverged for every hetero cell in this campaign), `KPAR = 7` (template 21 is for 7x7x1; 5x5x1 displaced
+  supercells have ~13 ir k-points), `-t 8:00:00` (template 5 h), and `rm -f WAVECAR CHG CHGCAR` after a successful step 2.
+- 76 displacements each (P3m1, 236-atom 2x2x1 supercells). Jobs MoSe2_BN 63132737–63132820, WSe2_BN 63132821–63132907.
+  Cost estimate (scaled from twisted MoS2_WS2 m2 grid-tight statics, 1.3 node-h each) ≈ 3–5 node-h per static, ~500–900 node-h
+  for both; check the first finished ones (pre/ SCF converged, step-2 energy close to step 1, no NELM hits).
