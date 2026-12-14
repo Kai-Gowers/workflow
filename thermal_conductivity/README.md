@@ -125,6 +125,44 @@ Phono3py normalises κ by the vacuum-padded cell volume, so `kappa_cell` depends
 - `fdcheck`: analytic Hessian (incl. D3) vs central finite differences of the wrapped forces (δ = 0.002/0.005/0.01 Å).
 - `estimate.json`: displacement count, FC2/FC3 memory, irreducible q-points, LBTE collision-matrix size, before any heavy run.
 
+## Campaign scripts (2026-12-11)
+
+- `twist_scan.py {setup,submit,report}`: κ(θ) effect-size scan. MoS2 3R / 2H / twisted m1–m3 (near0), RTA, v7 model, FC2 raw + projected
+  (projected only for m2/m3). Every cell is sampled at the same q-point density, n = ceil(L/a), with L = 200 / 300 / 500 Å
+  (m2/m3: 200 / 300 only; m2 at 500 would take about 2 days). Only the primary (L = 300) tag runs relax + forces; the other mesh tags
+  symlink its `relaxed/` and `fc3/`. Forces run on a GPU job (`KAPPA_STOP_AFTER_FORCES=1`); κ runs on a full CPU node
+  (`sbatch/kappa_cpu_perlmutter.sbatch`, dependent job). Report → `results/twist_scan/<tag>/report.md`.
+- `bulk_kappa.py {build,relax,disps,forces,kappa,report}`: bulk 2H-MoS2 (P6₃/mmc, built from the 2H bilayer with c = 2·dz, then
+  a full cell relaxation with the model under FixSymmetry). FC2 8×8×3, FC3 4×4×2, cutoff 6 Å, amplitude 0.03 Å. Gives LBTE + RTA
+  for κ_inplane and κ_zz at the Eriksson mesh (30×30×10, with and without isotopes) and at 40×40×12, plus RTA at 48×48×16 and
+  64×64×20. Compared against Eriksson et al. ACS Nano 2023 Fig. 2c and experiment. This is a setup sanity check, not a validation
+  of FC3. Sbatch: `sbatch/bulk_gpu_perlmutter.sbatch`, then the CPU sbatch with `KAPPA_SCRIPT="thermal_conductivity/bulk_kappa.py kappa"`.
+
+### Split RTA runs (`run_kappa.py --part I/N` / `--assemble`, 2026-12-13)
+
+The unsplit RTA computes every ir grid point in one process with no checkpoint. m1 L500 and bulk 2H hit the 24 h wall and
+lost everything; m2 L300, m3 L300 and m3 L200 were OOM-killed (490 GB) 19–29 min into the transport step. `--part I/N` computes the
+scattering rates (incl. isotope) of the strided slice I::N of phono3py's ir grid points (BZ-grid indices, `is_kappa_star`) and
+writes per-grid-point `kappa-m<mesh>-g<gp>.<variant>.hdf5` files plus a `part_III_of_NNN.json` marker into
+`runs/<run>/<tag>/kappa/gamma_parts_<variant>/`; nothing goes to `results/`. `--assemble` checks that the markers form one complete
+split on the same mesh, that the slices cover the ir set exactly once and that every gamma file exists, then lets phono3py read the
+gammas back (`read_gamma`) and writes the usual results (`kappa.json` gets `assembled_from_parts`). RTA only. Every part
+re-does the FC3/FC2 setup, which is deterministic and takes ~10 min for m1. Validated on 3R at 16×16: 3-part split + assemble is
+bit-identical to the unsplit run (κ(T) tensor, per-mode gamma, gamma_isotope). The CPU sbatch takes `KAPPA_NPARTS` (array
+task i → `--part i/N`) and `KAPPA_ARGS` (e.g. `--assemble`); the usage is in its header.
+Splitting bounds the wall time per job and keeps finished grid points. It does not lower the peak memory of a single grid
+point, so whether it also fixes the m2/m3 OOM still has to be measured.
+
+Results (2026-12-13/14, NERSC):
+- m1 L300 split (4 parts, 45–52 min, MaxRSS ~33 GB each, + 12 min assemble) is bit-identical to the unsplit run
+  (κ_sheet(300 K) projected 112.677 nW/K). Part times sum to the unsplit transport time (no overhead beyond the ~10 min setup).
+- m1 L500 split (8 parts, 2.5–3.8 h each): projected κ_sheet(300 K) = 113.331 nW/K, +0.6 % vs L300 → converged in L.
+  Raw FC2 is again INVALID (−0.0012 THz on Γ-K).
+- **m3 OOM is not fixed by splitting.** One ir grid point (`--part 2/1000`) of m3 L300 at OMP 128 / 32 / 8 was OOM-killed every
+  time at ~1150 s. RSS stays at 6–15 GB, then jumps to 325–490 GB inside one 15 s sample, regardless of the thread count, so it
+  is a single large allocation, not per-thread buffers. Which array it is has not been found (paused 2026-12-14).
+  Probe script: `$SCRATCH/claude_scratch/kappa_memprobe/` on NERSC (not in git).
+
 ## Physics limitations (also in every `kappa.json`)
 
 - **3-phonon scattering only, with FC2/FC3 at 0 K.**

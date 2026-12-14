@@ -12,6 +12,7 @@
 #   mkdir -p thermal_conductivity/runs/logs
 #   sbatch --job-name=MoS2_bilayer_3R-v5e20 thermal_conductivity/sbatch/kappa_pipeline.sbatch \
 #          thermal_conductivity/runs/MoS2_bilayer_3R__healthy/pft-v5-tmd-cellrelax-omat-baresub-e20_d3
+# Optional: --export=ALL,KAPPA_STOP_AFTER_FORCES=1 stops after the FC3 forces (stage 4 then runs via kappa_cpu_perlmutter.sbatch).
 # Optional: --export=ALL,KAPPA_FDCHECK=1 also runs the analytic-vs-finite-difference Hessian check after stage 2.
 # (SBATCH_EXPORT=none on this cluster: pass variables with --export=ALL,VAR=..., never as an env prefix.)
 set -euo pipefail
@@ -33,6 +34,7 @@ for T in "$@"; do
     (cd "$NEQ" && uv run python -u "$TC/model_forces.py" fdcheck "$TD")
   fi
   [ -f "$TD/fc3/forces_fc3.npz" ]        || (cd "$NEQ" && uv run python -u "$TC/model_forces.py" forces "$TD")
+  if [ "${KAPPA_STOP_AFTER_FORCES:-0}" = "1" ]; then echo "stop after forces (run_kappa in a separate CPU job)"; continue; fi
   "$PY" -u "$TC/run_kappa.py" "$TD"
 done
 echo "done $(date)"
